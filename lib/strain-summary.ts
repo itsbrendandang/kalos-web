@@ -12,7 +12,7 @@
  */
 
 import type { StrainLevelSummary, StrainRefusal, StrainSummary } from "@/lib/api";
-import { coverageText, formatCorr, formatDelta, formatValue } from "@/lib/num";
+import { coverageText, formatCorr, formatValue, type IntervalSpec } from "@/lib/num";
 
 export type StrainLevelRow = {
   label: string;
@@ -65,8 +65,14 @@ export type StrainSummaryModel =
 
 const count = (n: number | null | undefined): string => formatValue(n, { quantity: "count" }).text;
 
-function formatIntervalPair(lo: number, hi: number, coverage: number | null | undefined, center: number): string {
-  const f = formatValue(center, { interval: { lo, hi, coverage: coverage ?? null } });
+function formatIntervalPair(
+  lo: number,
+  hi: number,
+  coverage: number | null | undefined,
+  center: number,
+  method: IntervalSpec["method"] = "bootstrap-ci",
+): string {
+  const f = formatValue(center, { interval: { lo, hi, coverage: coverage ?? null, method } });
   const cov = coverageText(coverage);
   return [f.interval, cov].filter(Boolean).join(" ");
 }
@@ -115,8 +121,7 @@ function buildRow(
     if (ae.is_reference) {
       adjustedText = "Reference";
     } else if (ae.estimate != null) {
-      const baseline = ae.relative_to ?? referenceLevel ?? "reference";
-      adjustedText = formatDelta(ae.estimate, { baseline, unit }).value;
+      adjustedText = formatValue(ae.estimate, { basis: "derived", unit, sign: true }).text;
       if (ae.ci95 && ae.ci95.length === 2) {
         adjustedInterval = formatIntervalPair(ae.ci95[0], ae.ci95[1], ae.coverage, ae.estimate);
       }

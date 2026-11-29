@@ -20,10 +20,11 @@ Intended users (the product is not available to external users yet): process-dev
 
 ## Related repositories
 
-Kalos is three repositories with a clear split:
+Kalos spans four repositories with a clear split:
 
 - **kalos-web** (here) — the scientist-facing app (Next.js + Tailwind v4).
 - **[kalos-engine](https://github.com/itsbrendandang/kalos-engine)** — the optimization engine and FastAPI service this app reads over an authenticated same-origin proxy. Run it first; it serves the API on `http://127.0.0.1:8050`.
+- **[research-agent](https://github.com/itsbrendandang/research-agent)** — optional AI scientist (PaperQA2 + Docker sandbox) that reads campaign exports and produces `kalos-literature/1` paper excerpt packs for the engine assistant.
 - **kalos-workspace** (private) — the project hub: working notes, reviews, research, plans, and the cross-machine handoff. No product code.
 
 ## Screenshots
@@ -41,7 +42,7 @@ The recorded result and its correction were typed in by an end-to-end test, not 
 
 ## Capabilities
 
-**IMPLEMENTED** = on this branch (`redesign/engine-aligned`) with tests or a verifiable route; **EXPERIMENTAL** = present but demo/seed data or unvalidated; **PLANNED** = not built.
+**IMPLEMENTED** = on `main` (and current feature branches) with tests or a verifiable route; **EXPERIMENTAL** = present but demo/seed data or unvalidated; **PLANNED** = not built.
 
 | Capability | Status | Evidence |
 | --- | --- | --- |

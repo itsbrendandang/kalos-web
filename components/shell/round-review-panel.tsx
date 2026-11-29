@@ -103,6 +103,10 @@ export function RoundReviewPanel({ campaignId }: { campaignId: string }) {
       const list = await getReviewRoles();
       setRoles(list);
     } catch (err) {
+      if (err instanceof EngineError && err.code === "assist_disabled") {
+        setRolesError(reviewErrorCopy(err).message);
+        return;
+      }
       if (isRouteMissing(err)) {
         setUnsupported(true);
         return;
@@ -123,6 +127,11 @@ export function RoundReviewPanel({ campaignId }: { campaignId: string }) {
       const result = await requestRoundReview(campaignId, customQuestion);
       setState({ status: "data", result });
     } catch (err) {
+      if (err instanceof EngineError && err.code === "assist_disabled") {
+        const copy = reviewErrorCopy(err);
+        setState({ status: "disabled", message: copy.message });
+        return;
+      }
       if (isRouteMissing(err)) {
         setUnsupported(true);
         return;

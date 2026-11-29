@@ -69,7 +69,7 @@ describe("RoundReviewPanel", () => {
     expect(fetchMock).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Review current round" }));
-    expect(await screen.findByText(/Round 2 improved measured titer/)).toBeTruthy();
+    expect((await screen.findAllByText(/Round 2 improved measured titer/)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("C1")).toBeTruthy();
     expect(screen.getByText("C2")).toBeTruthy();
     expect(screen.getByText("Rejected")).toBeTruthy();

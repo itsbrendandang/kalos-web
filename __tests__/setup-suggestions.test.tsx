@@ -78,7 +78,10 @@ describe("SetupSuggestionsPanel", () => {
     const onApplyDraft = vi.fn();
     render(<SetupSuggestionsPanel campaignId={CMP} target="titer_g_L" onApplyDraft={onApplyDraft} />);
 
-    fireEvent.click(screen.getByText("Suggested column roles and units"));
+    const summary = screen.getByText("Suggested column roles and units");
+    const details = summary.closest("details") as HTMLDetailsElement;
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
     fireEvent.click(screen.getByRole("button", { name: /Suggest roles and units/ }));
 
     expect(await screen.findByText(/Suggestions only\. Nothing has been applied/)).toBeTruthy();

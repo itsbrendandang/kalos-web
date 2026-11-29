@@ -12,7 +12,7 @@
  * POST /api/assist/ask (a model-written answer) is deliberately not wired.
  */
 
-import { engineGet, type Campaign, type LatestResult } from "@/lib/api";
+import { engineGet, enginePost, type Campaign, type LatestResult } from "@/lib/api";
 import { EngineError } from "@/lib/engine-error";
 import { stageHref, type StageKey } from "@/lib/routes";
 
@@ -224,6 +224,123 @@ export type AssistStatus = {
 
 /** Provider, model, where it runs and the index size. The engine builds the index on the first call. */
 export const getAssistStatus = (): Promise<AssistStatus> => engineGet<AssistStatus>("/api/assist/index/status");
+
+// --- Isolated round review (GET /api/assist/review/roles, POST /api/assist/review) ---
+
+/** Engine limit (`MAX_QUESTION_CHARS` in kalos/assist/chat.py). */
+export const REVIEW_MAX_QUESTION = 2000;
+export const DEFAULT_REVIEW_QUESTION = "Review the current campaign round";
+
+export type ReviewRole = {
+  key: string;
+  model_group: string | null;
+  description: string;
+};
+
+export type ReviewSource = {
+  kind: string;
+  id: string;
+  quote: string;
+  campaign_id: string | null;
+  citation?: string;
+};
+
+export type ReviewClaim = {
+  id: string;
+  text: string;
+  sources: ReviewSource[];
+  verdict: "supported" | "contested" | "rejected" | "unreviewed" | string;
+  issues: string[];
+};
+
+export type ReviewLedgerEvent = {
+  role: string;
+  kind: string;
+  claim_id: string | null;
+  verdict: string | null;
+  reasons: string[];
+};
+
+export type ReviewResult = {
+  claims: ReviewClaim[];
+  report: string;
+  abstained: boolean;
+  ledger: ReviewLedgerEvent[];
+  next: AssistNext;
+};
+
+/** Catalog of isolated round-review roles (scout, planner, critic, reporter). */
+export const getReviewRoles = (): Promise<ReviewRole[]> => engineGet<ReviewRole[]>("/api/assist/review/roles");
+
+/** Run an isolated round review against retrieved campaign records (read-scoped POST). */
+export const requestRoundReview = (campaignId?: string | null, question?: string): Promise<ReviewResult> => {
+  const trimmed = question?.trim();
+  const body: { question?: string; campaign_id?: string | null } = {};
+  if (trimmed) body.question = trimmed.slice(0, REVIEW_MAX_QUESTION);
+  if (campaignId !== undefined) body.campaign_id = campaignId;
+  return enginePost<ReviewResult>("/api/assist/review", body);
+};
+
+// --- Advisory setup column suggestions (POST /api/campaigns/{id}/setup/suggestions) ---
+
+export type SetupRoleVocabulary = {
+  role: string;
+  roles_key: string;
+  meaning: string;
+};
+
+export type SetupColumnEvidence = {
+  role: string;
+  note: string;
+};
+
+export type SetupColumnSuggestion = {
+  column: string;
+  role: "setting" | "outcome" | "covariate" | "batch_group" | "clone" | "id" | "derived_from_target" | string;
+  roles_key: "features" | "categoricals" | "target" | "outputs" | "covariates" | "groups" | "strain" | "ids" | string;
+  unit: string | null;
+  unit_source: "header" | "model" | null;
+  reason: string;
+  reason_source: "model" | "engine" | string;
+  confidence: "high" | "medium" | "low" | string;
+  evidence: SetupColumnEvidence[];
+  engine_role: string;
+  model_role: string | null;
+  requires_confirmation: boolean;
+};
+
+export type SetupRolesDraft = {
+  target: string | null;
+  features: string[];
+  categoricals: string[];
+  groups: string | null;
+  ids: string[];
+  strain: string | null;
+  covariates: string[];
+  outputs: string[];
+  unplaced: { column: string; role: string }[];
+};
+
+export type SetupSuggestionsResult = {
+  campaign_id: string;
+  status: "suggestions" | string;
+  applied: boolean;
+  notice: string;
+  target: string | null;
+  role_vocabulary: SetupRoleVocabulary[];
+  suggestions: SetupColumnSuggestion[];
+  left_out_identity_columns: number;
+  roles_draft: SetupRolesDraft;
+  confidence_basis: string;
+  provider_path?: string;
+  offline?: boolean;
+};
+
+/** Advisory column role and unit suggestions for the uploaded sheet. Nothing is written (read-scoped POST). */
+export const getSetupSuggestions = (campaignId: string, target?: string | null): Promise<SetupSuggestionsResult> => {
+  const body = target && target.trim() ? { target: target.trim().slice(0, 256) } : {};
+  return enginePost<SetupSuggestionsResult>(`/api/campaigns/${enc(campaignId)}/setup/suggestions`, body);
+};
 
 // --- When to refetch ---
 

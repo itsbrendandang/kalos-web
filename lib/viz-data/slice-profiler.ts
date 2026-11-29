@@ -15,7 +15,7 @@
  * - A slice whose arrays are malformed (unequal length, non-finite) is not
  *   drawn and is listed, never repaired.
  */
-import type { AnalyzeResult, ModelSlice } from "@/lib/api";
+import type { AnalyzeResult, ModelSlice, SliceByLevelSkipped } from "@/lib/api";
 import { coverageText, formatSetting, formatValue, parseUnit } from "@/lib/num";
 
 export type SliceSeries = {
@@ -215,4 +215,57 @@ export function sliceTable(data: SliceProfilerData, unit: string | null): { colu
     });
   }
   return { columns, rows };
+}
+
+// --- Per-clone / per-level slices (`slices_by_level`) -------------------------
+
+export type SliceLevelEntry = {
+  level: string;
+  data: SliceProfilerData;
+};
+
+export type SlicesByLevelGroup = {
+  column: string;
+  levels: SliceLevelEntry[];
+  skipped: SliceByLevelSkipped[];
+};
+
+type SlicesByLevelInput = Partial<Pick<AnalyzeResult, "slices_by_level" | "slices_by_level_skipped">>;
+
+/**
+ * Extract per-level 1D model slices (`slices_by_level`) grouped by factor/clone column.
+ * Returns null when the engine sent no per-level slices (older analyses or non-clone sheets).
+ */
+export function toSlicesByLevel(
+  d: SlicesByLevelInput,
+  proposals: { key: string; recipe: Record<string, number | string> }[] = [],
+): SlicesByLevelGroup[] {
+  const byLevel = d.slices_by_level;
+  const bySkipped = d.slices_by_level_skipped;
+  if (!byLevel || typeof byLevel !== "object") return [];
+
+  const groups: SlicesByLevelGroup[] = [];
+  for (const [column, levelMap] of Object.entries(byLevel)) {
+    if (!levelMap || typeof levelMap !== "object") continue;
+    const rawSkipped = Array.isArray(bySkipped?.[column]) ? bySkipped[column] : [];
+    const skipped: SliceByLevelSkipped[] = rawSkipped.filter(
+      (s): s is SliceByLevelSkipped => Boolean(s && typeof s.level === "string" && typeof s.message === "string"),
+    );
+    const skippedLevels = new Set(skipped.map((s) => s.level));
+    const levels: SliceLevelEntry[] = [];
+    for (const [level, rawSlices] of Object.entries(levelMap)) {
+      if (!Array.isArray(rawSlices) || rawSlices.length === 0) {
+        if (!skippedLevels.has(level)) continue;
+        continue;
+      }
+      const data = toSliceProfiler({ slices: rawSlices }, proposals);
+      if (data.state === "ready") {
+        levels.push({ level, data });
+      }
+    }
+    if (levels.length > 0 || skipped.length > 0) {
+      groups.push({ column, levels, skipped });
+    }
+  }
+  return groups;
 }

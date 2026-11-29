@@ -192,6 +192,148 @@ export type ModelSlice = {
   swept_at?: string;
   reference?: { basis: string; incumbent_basis?: string; recipe: Record<string, number | string> };
   n_points?: number;
+  /** Present on per-clone slices (`slices_by_level`). */
+  level?: string;
+  band_kind?: string;
+  calibrated?: boolean;
+};
+
+/** One skipped level entry in `slices_by_level_skipped[column]`. */
+export type SliceByLevelSkipped = {
+  level: string;
+  reason: string;
+  n_runs: number;
+  message: string;
+};
+
+/** Engine refusal inside `strain_summary` (`{code, level, reason, what_would_fix_it}`). */
+export type StrainRefusal = {
+  code: string;
+  level?: string | null;
+  reason: string;
+  what_would_fix_it: string | null;
+  n_runs?: number;
+  columns?: string[];
+  input?: string;
+};
+
+/** Per-clone measured outcome statistics (`strain_summary.levels[].outcomes[col]`, basis: "measured"). */
+export type StrainOutcomeSummary = {
+  basis: "measured" | string;
+  n_runs: number;
+  n_missing: number;
+  n_recipes: number | null;
+  n_replicated_recipes: number | null;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  min: number | null;
+  max: number | null;
+  best: number | null;
+  best_run_id: string | null;
+  ci95: [number, number] | null;
+  ci_reason: string | null;
+  coverage: number;
+  replicate_sd: number | null;
+  replicate_sd_reason: string | null;
+  by_scale?: Record<string, StrainOutcomeSummary>;
+};
+
+/** Per-clone process-adjusted effect (empirical Bayes on OOF residuals, basis: "derived"). */
+export type StrainAdjustedEffect = {
+  basis: "derived" | string;
+  n?: number;
+  estimate: number | null;
+  ci95: [number, number] | null;
+  coverage?: number;
+  approximate?: boolean;
+  ci_method?: string;
+  shrinkage_w?: number | null;
+  mostly_pooled?: boolean | null;
+  is_reference?: boolean;
+  relative_to?: string | null;
+  refusal: StrainRefusal | null;
+};
+
+/** Per-clone GP prediction at one shared reference process (basis: "predicted"). */
+export type StrainGpAtReference = {
+  basis: "predicted" | string;
+  pred: number | null;
+  lo?: number | null;
+  hi?: number | null;
+  coverage?: number;
+  method?: string;
+  calibrated?: boolean;
+  calibrated_on?: string;
+  note?: string;
+  at?: Record<string, number | string | null>;
+  refusal: StrainRefusal | null;
+};
+
+/** Per-clone OOF empirical coverage of the normalized conformal band. */
+export type StrainOofCoverage = {
+  n: number;
+  nominal: number;
+  empirical: number | null;
+  reason: string | null;
+};
+
+/** One clone level row inside `strain_summary.levels`. */
+export type StrainLevelSummary = {
+  label: string;
+  n_runs: number;
+  n_recipes: number | null;
+  n_replicated_recipes: number | null;
+  n_fitted: number;
+  rounds: string[] | null;
+  scales: string[] | null;
+  flags: string[];
+  outcomes: Record<string, StrainOutcomeSummary>;
+  covariates?: Record<string, { min?: number | null; max?: number | null; n?: number; n_distinct?: number }>;
+  gp_at_reference?: StrainGpAtReference | null;
+  adjusted_effect?: StrainAdjustedEffect | null;
+  oof_coverage?: StrainOofCoverage | null;
+};
+
+/** Per-clone analysis summary (`strain_summary`, kalos/analysis/parts/strain_block.py). */
+export type StrainSummary = {
+  available: boolean;
+  reason: string | null;
+  column: string | null;
+  source: string | null;
+  policy: "fixed" | "factor" | string | null;
+  modeled?: boolean;
+  numeric_looking_labels?: boolean;
+  fixed_level: string | null;
+  fixed_level_source?: string | null;
+  fixed_level_note?: string | null;
+  reference_level: string | null;
+  n_levels?: number;
+  n_levels_with_3_runs?: number;
+  target?: string;
+  outcome_units?: Record<string, string | null>;
+  outcome_direction?: Record<string, string>;
+  levels: StrainLevelSummary[];
+  held_in_proposals?: Record<string, { value: number; basis: string }>;
+  process_balance?: { flag: boolean; by_input?: Record<string, unknown>; messages: string[] };
+  confounded_with?: string[];
+  scale?: { column: string | null; levels: string[]; mixed: boolean; note: string | null };
+  interaction?: { rows?: Record<string, unknown>; cells?: Record<string, unknown>; flags?: unknown[]; note?: string };
+  predicted_optimum_by_clone?: {
+    basis: "predicted" | string;
+    by_input: Record<string, Record<string, { basis: string; argmax: number; mean: number; lo: number; hi: number; coverage: number }>>;
+    flags: { code: string; basis: string; input: string; levels: [string, string] }[];
+    shift_threshold_frac: number;
+  } | null;
+  by_round?: { available: boolean; column: string | null; basis?: string; rounds?: unknown[]; reason?: string };
+  adjusted_method?: string | null;
+  adjusted_note?: string | null;
+  tau?: number | null;
+  tau2?: number | null;
+  i2?: number | null;
+  leave_one_clone_out?: { spearman: number | null; n_clones?: number | null; n_oof?: number | null; reason: string | null; note?: string } | null;
+  oof_coverage_method?: string;
+  refusals: StrainRefusal[];
 };
 
 /** The display unit of the target (R6): user setup, then a well-defined header pattern, else none. */
@@ -735,6 +877,12 @@ export type AnalyzeResult = Partial<Diagnostics> & {
   /** 1D model slices; `null` with the reason in `visualization_reasons.slices`. Absent on older analyses. */
   slices?: ModelSlice[] | null;
   slices_skipped?: { feature: string; reason: string }[];
+  /** Per-clone 1D model slices keyed by clone column -> level -> slices. Absent on older analyses or non-clone sheets. */
+  slices_by_level?: Record<string, Record<string, ModelSlice[]>> | null;
+  /** Per-clone slice skip reasons keyed by clone column. */
+  slices_by_level_skipped?: Record<string, SliceByLevelSkipped[]> | null;
+  /** Per-clone measured statistics, process-adjusted effects, and GP reference predictions. Absent on older analyses. */
+  strain_summary?: StrainSummary | null;
   /** The target's display unit. Absent on older analyses (fall back to the header via `parseUnit`). */
   target_unit?: TargetUnit;
   /** The optimization direction this analysis used (absent = maximize, the engine default). */
@@ -1488,6 +1636,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 /** A read through the same client path (proxy or dev engine), errors as EngineError. For sibling clients such as lib/assist.ts. */
 export const engineGet = <T>(path: string): Promise<T> => call<T>(path);
+
+/** A JSON POST through the same client path (with proxy CSRF header), errors as EngineError. For sibling clients such as lib/assist.ts. */
+export const enginePost = <T>(path: string, body?: unknown): Promise<T> => call<T>(path, jsonInit("POST", body));
 
 const jsonInit = (method: string, body?: unknown): RequestInit => ({
   method,

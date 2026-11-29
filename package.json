@@ -9,7 +9,9 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:auth-integration": "vitest run --config vitest.integration.config.ts"
+    "test:auth-integration": "vitest run --config vitest.integration.config.ts",
+    "sync:engine-contracts": "node scripts/sync-engine-contracts.mjs",
+    "check:engine-contracts": "node scripts/sync-engine-contracts.mjs --check"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

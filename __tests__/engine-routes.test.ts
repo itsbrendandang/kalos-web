@@ -42,8 +42,11 @@ describe("engine route table (lib/server/engine-routes.ts)", () => {
     ["GET", `api/campaigns/${CMP}/track-record`, ["campaigns:read"]],
     ["GET", `api/campaigns/${CMP}/track-record/runs`, ["campaigns:read"]],
     ["GET", `api/campaigns/${CMP}/search`, ["campaigns:read"]],
+    ["POST", `api/campaigns/${CMP}/setup/suggestions`, ["campaigns:read"]],
     ["GET", "api/assist/next", ["campaigns:read"]],
     ["GET", "api/assist/index/status", ["campaigns:read"]],
+    ["GET", "api/assist/review/roles", ["campaigns:read"]],
+    ["POST", "api/assist/review", ["campaigns:read"]],
   ])("%s /%s -> %j", (method, path, scopes) => {
     const m = matchEngineRoute(method, path.split("/"));
     expect(m.kind).toBe("ok");
@@ -80,13 +83,12 @@ describe("engine route table (lib/server/engine-routes.ts)", () => {
     }
   });
 
-  it("assist routes the web does not call stay unproxied (ask, index rebuild, SOP drafts, setup suggestions)", () => {
+  it("assist routes the web does not call stay unproxied (ask, index rebuild, SOP drafts)", () => {
     for (const [method, path] of [
       ["POST", "api/assist/index/rebuild"],
       ["GET", "api/assist/sop"],
       ["POST", "api/assist/sop/draft"],
       ["GET", "api/assist/sop/draft_1"],
-      ["POST", `api/campaigns/${CMP}/setup/suggestions`],
       ["GET", `api/campaigns/${CMP}/runs/${RUN}/history`],
     ] as const) {
       expect(matchEngineRoute(method, path.split("/")).kind, `${method} ${path}`).not.toBe("ok");
@@ -112,11 +114,16 @@ describe("engine route table (lib/server/engine-routes.ts)", () => {
     }
   });
 
-  it("GET routes never carry write scope or a body, and no write route mints read", () => {
+  it("GET routes never carry write scope or a body, and read-scoped POSTs only mint read", () => {
+    const readPosts = new Set(["api/assist/review", "api/campaigns/:id/setup/suggestions"]);
     for (const r of ENGINE_ROUTES) {
+      const tpl = r.pattern.join("/");
       if (r.method === "GET") {
         expect(r.scopes).toEqual(["campaigns:read"]);
         expect(r.body).toBe("none");
+      } else if (readPosts.has(tpl)) {
+        expect(r.scopes).toEqual(["campaigns:read"]);
+        expect(r.body).toBe("json");
       } else {
         expect(r.scopes).toEqual(["campaigns:write"]);
       }

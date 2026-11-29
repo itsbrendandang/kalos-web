@@ -14,6 +14,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Search, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RoundReviewPanel } from "@/components/shell/round-review-panel";
 import { useAssistNext } from "@/hooks/use-assist";
 import { useOptionalCampaignData } from "@/hooks/use-engine";
 import { assistActionHref, searchCampaign, SEARCH_MAX_QUERY, type SearchResult } from "@/lib/assist";
@@ -50,6 +51,7 @@ function PanelBody({ campaignId }: { campaignId: string }) {
         {/* Always mounted, so a new result is announced. */}
         <div aria-live="polite">{reply ? <ReplyView reply={reply} onClear={() => setReply(null)} /> : null}</div>
         <NextStep campaignId={campaignId} />
+        <RoundReviewPanel campaignId={campaignId} />
       </div>
       <SearchBox busy={reply?.state === "loading"} onSearch={search} />
     </aside>

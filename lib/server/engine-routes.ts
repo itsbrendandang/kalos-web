@@ -87,12 +87,15 @@ export const ENGINE_ROUTES: readonly EngineRoute[] = Object.freeze([
   // at start vs the result measured. Query: coverage, band, limit, offset (rounds) / round, after_id (runs).
   route("GET", "api/campaigns/:id/track-record", R, "none"),
   route("GET", "api/campaigns/:id/track-record/runs", R, "none"),
-  // Assistant reads (kalos/assist/routes.py): records-only campaign search (?q=&k=), the guide's next step
-  // (?campaign_id=, the tenant default without one) and the index status. POST /api/assist/ask (a model
-  // answer) and the index rebuild are deliberately not proxied.
+  // Assistant reads (kalos/api/routers/assist.py): records-only campaign search (?q=&k=), the guide's next step
+  // (?campaign_id=, the tenant default without one), index status, isolated round review + roles, and advisory
+  // setup column suggestions (read-scoped POSTs: nothing is written). POST /api/assist/ask and index rebuild stay unproxied.
   route("GET", "api/campaigns/:id/search", R, "none"),
+  route("POST", "api/campaigns/:id/setup/suggestions", R, "json"),
   route("GET", "api/assist/next", R, "none"),
   route("GET", "api/assist/index/status", R, "none"),
+  route("GET", "api/assist/review/roles", R, "none"),
+  route("POST", "api/assist/review", R, "json"),
   route("POST", "api/campaigns/:id/operating-ranges", W, "json"),
   // Background jobs (kalos-engine docs/JOBS.md): an upload or a re-analysis
   // is submitted (202), then polled for its engine-reported stage and

@@ -28,6 +28,7 @@ import {
 import { targetName } from "@/components/campaign/target";
 import { BatchNotes } from "@/components/predict/batch-notes";
 import { DriversSection } from "@/components/predict/drivers-section";
+import { StrainSummarySection } from "@/components/predict/strain-summary-section";
 import { BandChoice, SetupRefusal } from "@/components/predict/band-choice";
 import { predictHeadline, setupNotes, trustTone, unitHint, type PredictAnalysis } from "@/components/predict/predict-view";
 import { TrustPanel } from "@/components/predict/trust-panel";
@@ -66,7 +67,7 @@ import {
   toBatchStripModel,
   type BatchStripModel,
 } from "@/lib/viz-data/batch-interval-strip";
-import { toSliceProfiler } from "@/lib/viz-data/slice-profiler";
+import { toSliceProfiler, toSlicesByLevel } from "@/lib/viz-data/slice-profiler";
 import { toSetpointMatrixModel, type RangeInput } from "@/lib/viz-data/recipe-setpoint-matrix";
 
 const count = (n: number) => formatValue(n, { quantity: "count" }).text;
@@ -248,6 +249,7 @@ function Started({ d, id, stage, round, active }: { d: PredictAnalysis; id: stri
       </div>
       <TrustPanel d={d} stale={staleOf(active)} />
       <DriversSection d={d} targetName={targetName(d.target)} />
+      <StrainSummarySection d={d} targetName={targetName(d.target)} />
       <Section
         id="predict-batch"
         title="The batch these runs came from"
@@ -453,6 +455,7 @@ function Batch({
       <TrustPanel d={d} calloutTaken={rejection != null} stale={staleOf(active)} />
 
       <DriversSection d={d} targetName={name} />
+      <StrainSummarySection d={d} targetName={name} />
 
       <Section
         id="predict-batch"
@@ -735,20 +738,82 @@ function DistanceDisclosure({ strip }: { strip: BatchStripModel }) {
   );
 }
 
-/** The engine's 1D model slices (R2), mounted only when opened. Absent on older analyses. */
+/** The engine's 1D model slices (R2) and per-clone slices (`slices_by_level`), mounted only when opened. Absent on older analyses. */
 function SliceDisclosure({ d, rows = [] }: { d: PredictAnalysis; rows?: PlanRow[] }) {
-  const data = useMemo(
+  const proposals = useMemo(
     () =>
-      toSliceProfiler(
-        d,
-        (rows.length ? rows.map((r) => ({ key: r.id, recipe: r.recipe })) : (d.proposals ?? []).map((p, i) => ({ key: `P${i + 1}`, recipe: proposalRecipe(p, d.proposal_features) as Record<string, number | string> }))),
-      ),
-    [d, rows],
+      rows.length
+        ? rows.map((r) => ({ key: r.id, recipe: r.recipe }))
+        : (d.proposals ?? []).map((p, i) => ({ key: `P${i + 1}`, recipe: proposalRecipe(p, d.proposal_features) as Record<string, number | string> })),
+    [d.proposals, d.proposal_features, rows],
   );
-  if (data.state === "absent") return null;
+  const data = useMemo(() => toSliceProfiler(d, proposals), [d, proposals]);
+  const levelGroups = useMemo(() => toSlicesByLevel(d, proposals), [d, proposals]);
+  const primaryGroup = levelGroups[0] ?? null;
+  const [selectedLevel, setSelectedLevel] = useState<string | null>(null);
+
+  if (data.state === "absent" && !primaryGroup) return null;
+
+  const activeLevelEntry = primaryGroup && selectedLevel ? primaryGroup.levels.find((l) => l.level === selectedLevel) ?? null : null;
+  const activeData = activeLevelEntry ? activeLevelEntry.data : data.state !== "absent" ? data : (primaryGroup?.levels[0]?.data ?? data);
+  const activeField = activeLevelEntry && primaryGroup ? `slices_by_level.${primaryGroup.column}.${activeLevelEntry.level}` : "slices";
+  const activeMethod = activeLevelEntry && primaryGroup
+    ? `GP posterior mean and band, ${primaryGroup.column} held at ${activeLevelEntry.level}`
+    : "GP posterior mean and band, other inputs held at the incumbent";
+
   return (
-    <Disclosure summary="How the model responds to one input at a time" meta={data.state === "ready" ? "model prediction" : "not computed"}>
-      <SliceProfiler data={data} target={targetName(d.target)} unit={targetUnitOf(d)} source={sourceFromAnalysis(d, "slices", "predicted", "GP posterior mean and band, other inputs held at the incumbent")} bare />
+    <Disclosure summary="How the model responds to one input at a time" meta={activeData.state === "ready" ? "model prediction" : "not computed"}>
+      <div className="flex flex-col gap-4">
+        {primaryGroup && (primaryGroup.levels.length > 0 || primaryGroup.skipped.length > 0) ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Slices by ${primaryGroup.column}`}>
+              <span className="text-caption font-medium text-fg-muted">{primaryGroup.column}:</span>
+              {data.state !== "absent" ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedLevel(null)}
+                  aria-pressed={selectedLevel === null}
+                  className={
+                    selectedLevel === null
+                      ? "rounded-lg border border-ink bg-ink px-2.5 py-1 text-caption font-medium text-ink-fg"
+                      : "rounded-lg border border-border bg-surface px-2.5 py-1 text-caption text-fg-muted hover:bg-subtle hover:text-fg"
+                  }
+                >
+                  Reference recipe
+                </button>
+              ) : null}
+              {primaryGroup.levels.map((entry) => {
+                const isSelected = activeLevelEntry?.level === entry.level || (data.state === "absent" && selectedLevel === null && primaryGroup.levels[0]?.level === entry.level);
+                return (
+                  <button
+                    key={entry.level}
+                    type="button"
+                    onClick={() => setSelectedLevel(entry.level)}
+                    aria-pressed={isSelected}
+                    className={
+                      isSelected
+                        ? "rounded-lg border border-ink bg-ink px-2.5 py-1 text-caption font-medium text-ink-fg"
+                        : "rounded-lg border border-border bg-surface px-2.5 py-1 text-caption text-fg-muted hover:bg-subtle hover:text-fg"
+                    }
+                  >
+                    {entry.level}
+                  </button>
+                );
+              })}
+            </div>
+            {primaryGroup.skipped.length > 0 ? (
+              <ul className="flex flex-col gap-0.5 text-caption text-fg-muted">
+                {primaryGroup.skipped.map((s) => (
+                  <li key={s.level}>
+                    <span className="text-fg">{s.level}</span>: {s.message}.
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+        <SliceProfiler data={activeData} target={targetName(d.target)} unit={targetUnitOf(d)} source={sourceFromAnalysis(d, activeField, "predicted", activeMethod)} bare />
+      </div>
     </Disclosure>
   );
 }

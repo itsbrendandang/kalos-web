@@ -18,6 +18,7 @@ import { ElapsedProgress, JobProgress } from "@/components/kit/job-progress";
 import { PageHeader } from "@/components/kit/page-header";
 import { FirstRunSetup } from "@/components/setup/first-run-setup";
 import { SetupSection } from "@/components/setup/setup-section";
+import { SetupSuggestionsPanel } from "@/components/setup/setup-suggestions-panel";
 import { Section } from "@/components/kit/section";
 import { formatTimestamp, shortHash, SourceLine } from "@/components/kit/source-line";
 import { Verdict } from "@/components/kit/verdict";
@@ -402,6 +403,13 @@ function AnalysisView({
             measured and synthetic rows.
           </p>
         ) : null}
+        <SetupSuggestionsPanel
+          campaignId={campaignId}
+          target={analysis.target}
+          busy={busy}
+          archived={archived}
+          onApplyDraft={canAct && file ? onRefit : undefined}
+        />
       </Section>
 
       <SetupSection campaignId={campaignId} analysis={analysis} archived={archived} nMeasured={nMeasured} />

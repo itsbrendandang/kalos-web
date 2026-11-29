@@ -7,9 +7,12 @@ import {
   campaignDataKey,
   getAssistNext,
   getAssistStatus,
+  getReviewRoles,
+  getSetupSuggestions,
   getTrackRecord,
   getTrackRuns,
   isRouteMissing,
+  requestRoundReview,
   searchCampaign,
 } from "@/lib/assist";
 import { EngineError } from "@/lib/engine-error";
@@ -85,6 +88,26 @@ describe("assist and track-record client (lib/assist.ts)", () => {
     const k2 = campaignDataKey({ ...summary, pending: [{ ...run, result: 2, awaiting: false, result_version: 1 }] }, latest);
     expect(k2).not.toBe(k1);
     expect(campaignDataKey(summary, latest)).toBe(k1);
+  });
+
+  it("calls review roles (GET), round review (POST) and setup suggestions (POST) with exact schemas", async () => {
+    await getReviewRoles();
+    await requestRoundReview(CMP, "Check round 2 outliers");
+    await getSetupSuggestions(CMP, "titer_g_L");
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+      `${API}/api/assist/review/roles`,
+      `${API}/api/assist/review`,
+      `${API}/api/campaigns/${CMP}/setup/suggestions`,
+    ]);
+    expect(fetchMock.mock.calls[0][1]).toBeUndefined();
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify({ question: "Check round 2 outliers", campaign_id: CMP }),
+    });
+    expect(fetchMock.mock.calls[2][1]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify({ target: "titer_g_L" }),
+    });
   });
 });
 

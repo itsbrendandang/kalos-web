@@ -6,11 +6,13 @@ import {
   campaignDataKey,
   getAssistNext,
   getAssistStatus,
+  getReviewRoles,
   getTrackRecord,
   getTrackRuns,
   isRouteMissing,
   type AssistNext,
   type AssistStatus,
+  type ReviewRole,
   type TrackRecord,
   type TrackRuns,
 } from "@/lib/assist";
@@ -64,5 +66,11 @@ export function useAssistNext(campaignId?: string | null): AssistResource<Assist
 /** GET /api/assist/index/status: provider, model, where it runs, index size. Read once. */
 export function useAssistStatus(): AssistResource<AssistStatus> {
   const resource = useEngineResource(getAssistStatus);
+  return { ...resource, unsupported: resource.data == null && isRouteMissing(resource.failure) };
+}
+
+/** GET /api/assist/review/roles: isolated round-review role catalog. Read once. */
+export function useReviewRoles(): AssistResource<ReviewRole[]> {
+  const resource = useEngineResource(getReviewRoles);
   return { ...resource, unsupported: resource.data == null && isRouteMissing(resource.failure) };
 }

@@ -986,3 +986,135 @@ describe("no production bypass", () => {
     }
   });
 });
+
+// --- harmonize, clones, cmc-package, and audit/verify proxy routes ------------
+describe("roadmap proxy routes (harmonize, clones, cmc-package, audit/verify)", () => {
+  it("streams multipart packet harmonize routes (/harmonize/draft, /harmonize/apply, /campaigns/:id/harmonize) with campaigns:write", async () => {
+    for (const [idx, path] of ["api/harmonize/draft", "api/harmonize/apply", `api/campaigns/${CMP}/harmonize`].entries()) {
+      const fd = new FormData();
+      fd.append("files", new File(["run_id,titer\nr1,3.2\n"], "runs.csv", { type: "text/csv" }));
+      if (path !== "api/harmonize/draft") fd.append("spec_json", json({ version: 1 }));
+      const viewerRes = await call("POST", path, { token: "tok_viewer", body: fd });
+      expect(viewerRes.status).toBe(403);
+
+      const jsonRes = await call("POST", path, { headers: { "content-type": "application/json" }, body: "{}" });
+      expect(jsonRes.status).toBe(415);
+
+      const memberRes = await call("POST", path, { body: fd });
+      expect(memberRes.status).toBe(200);
+      expect(sent(idx)[0]).toBe(`${ENGINE}/${path}`);
+      expect((await sentClaims(idx)).payload.scopes).toEqual(["campaigns:write"]);
+    }
+  });
+
+  it("proxies clone registry and titer-history routes with exact scopes and URL-encoded labels", async () => {
+    expect((await call("GET", `api/campaigns/${CMP}/clones`, { token: "tok_viewer" })).status).toBe(200);
+    expect((await sentClaims(0)).payload.scopes).toEqual(["campaigns:read"]);
+
+    expect((await call("GET", `api/campaigns/${CMP}/clones/summary`, { token: "tok_viewer" })).status).toBe(200);
+    expect(sent(1)[0]).toBe(`${ENGINE}/api/campaigns/${CMP}/clones/summary`);
+
+    expect(
+      (
+        await call("PUT", `api/campaigns/${CMP}/clones/Clone 1`, {
+          url: `${APP}/api/engine/api/campaigns/${CMP}/clones/Clone%201`,
+          token: "tok_viewer",
+          headers: { "content-type": "application/json" },
+          body: json({ status: "lead" }),
+        })
+      ).status,
+    ).toBe(403);
+
+    const putRes = await call("PUT", `api/campaigns/${CMP}/clones/Clone 1`, {
+      url: `${APP}/api/engine/api/campaigns/${CMP}/clones/Clone%201`,
+      headers: { "content-type": "application/json" },
+      body: json({ status: "lead", host: "CHO-K1" }),
+    });
+    expect(putRes.status).toBe(200);
+    expect(sent(2)[0]).toBe(`${ENGINE}/api/campaigns/${CMP}/clones/Clone%201`);
+    expect((await sentClaims(2)).payload.scopes).toEqual(["campaigns:write"]);
+
+    const postTiter = await call("POST", `api/campaigns/${CMP}/clones/Clone 1/titer-history`, {
+      url: `${APP}/api/engine/api/campaigns/${CMP}/clones/Clone%201/titer-history`,
+      headers: { "content-type": "application/json" },
+      body: json({ basis: "harvest_titer", value: 4.1, unit: "g/L" }),
+    });
+    expect(postTiter.status).toBe(200);
+    expect(sent(3)[0]).toBe(`${ENGINE}/api/campaigns/${CMP}/clones/Clone%201/titer-history`);
+    expect((await sentClaims(3)).payload.scopes).toEqual(["campaigns:write"]);
+
+    const getTiter = await call("GET", `api/campaigns/${CMP}/clones/Clone 1/titer-history`, {
+      url: `${APP}/api/engine/api/campaigns/${CMP}/clones/Clone%201/titer-history?limit=25&before_id=10`,
+      token: "tok_viewer",
+    });
+    expect(getTiter.status).toBe(200);
+    expect(sent(4)[0]).toBe(`${ENGINE}/api/campaigns/${CMP}/clones/Clone%201/titer-history?limit=25&before_id=10`);
+    expect((await sentClaims(4)).payload.scopes).toEqual(["campaigns:read"]);
+  });
+
+  it("proxies POST /api/campaigns/:id/export/cmc-package for both JSON and binary ZIP responses", async () => {
+    expect((await call("POST", `api/campaigns/${CMP}/export/cmc-package`, { token: "tok_viewer" })).status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const sha = "b".repeat(64);
+    fetchMock.mockResolvedValueOnce(engineOk({ bundle_id: "cmc_1", digest: sha }, 200, { "x-kalos-content-sha256": sha }));
+    const jsonRes = await call("POST", `api/campaigns/${CMP}/export/cmc-package`, {
+      headers: { "content-type": "application/json" },
+      body: json({ threshold: 3.0, probability: 0.9 }),
+    });
+    expect(jsonRes.status).toBe(200);
+    await expect(jsonRes.json()).resolves.toEqual({ bundle_id: "cmc_1", digest: sha });
+    expect(jsonRes.headers.get("x-kalos-content-sha256")).toBe(sha);
+    expect((await sentClaims(0)).payload.scopes).toEqual(["campaigns:write"]);
+
+    const zipBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]);
+    fetchMock.mockResolvedValueOnce(
+      new Response(zipBytes, {
+        status: 200,
+        headers: {
+          "content-type": "application/zip",
+          "content-disposition": `attachment; filename="${CMP}-cmc-package.zip"`,
+          "x-kalos-content-sha256": sha,
+        },
+      }),
+    );
+    const binRes = await call("POST", `api/campaigns/${CMP}/export/cmc-package`);
+    expect(binRes.status).toBe(200);
+    expect(binRes.headers.get("content-type")).toBe("application/zip");
+    expect(binRes.headers.get("content-disposition")).toBe(`attachment; filename="${CMP}-cmc-package.zip"`);
+    expect(binRes.headers.get("x-kalos-content-sha256")).toBe(sha);
+    expect(new Uint8Array(await binRes.arrayBuffer())).toEqual(zipBytes);
+
+    const bundleId = "cmc_0123456789abcdef0123456789abcdef";
+    fetchMock.mockResolvedValueOnce(
+      new Response(zipBytes, {
+        status: 200,
+        headers: {
+          "content-type": "application/zip",
+          "content-disposition": `attachment; filename="${CMP}-${bundleId}.zip"`,
+          "x-kalos-content-sha256": sha,
+          "x-kalos-bundle-id": bundleId,
+        },
+      }),
+    );
+    const dlRes = await call("GET", `api/campaigns/${CMP}/export/cmc-package/${bundleId}`, {
+      token: "tok_viewer",
+      query: "format=zip",
+    });
+    expect(dlRes.status).toBe(200);
+    expect(sent(2)[0]).toBe(`${ENGINE}/api/campaigns/${CMP}/export/cmc-package/${bundleId}?format=zip`);
+    expect((await sentClaims(2)).payload.scopes).toEqual(["campaigns:read"]);
+    expect(dlRes.headers.get("x-kalos-bundle-id")).toBe(bundleId);
+    expect(new Uint8Array(await dlRes.arrayBuffer())).toEqual(zipBytes);
+  });
+
+  it("proxies GET /api/audit/verify with campaigns:read and optional query", async () => {
+    fetchMock.mockResolvedValueOnce(engineOk({ valid: true, checked_rows: 12, head_hash: "c".repeat(64) }));
+    const res = await call("GET", "api/audit/verify", { token: "tok_viewer", query: `campaign_id=${CMP}` });
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ valid: true, checked_rows: 12 });
+    expect(sent(0)[0]).toBe(`${ENGINE}/api/audit/verify?campaign_id=${CMP}`);
+    expect((await sentClaims(0)).payload.scopes).toEqual(["campaigns:read"]);
+    expect((await call("POST", "api/audit/verify")).status).toBe(405);
+  });
+});

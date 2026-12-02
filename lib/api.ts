@@ -2024,4 +2024,268 @@ export type OperatingRanges =
 export const computeOperatingRanges = (campaignId: string, body: { threshold: number; probability: number }): Promise<OperatingRanges> =>
   call<OperatingRanges>(`/api/campaigns/${enc(campaignId)}/operating-ranges`, jsonInit("POST", { ...body, basis: "target" }));
 
+// --- Multi-file packet harmonization (kalos/api/routers/harmonize.py) ------
+
+export type HarmonizeDraftResult = {
+  spec: Record<string, unknown>;
+  spec_sha256: string;
+  source_hashes: Record<string, string>;
+  tables: { table_id: string; n_rows: number; columns: string[] }[];
+  warnings: string[];
+  created_by: string;
+  model: string | null;
+  provider_path: string;
+  provider_attempts: unknown[];
+};
+
+export type HarmonizeApplyResult = {
+  provenance: Record<string, unknown>;
+  column_roles: Record<string, unknown>;
+  suggested_roles: Record<string, unknown> | null;
+  join_audit: Record<string, unknown>;
+  censored_cells: unknown[];
+  censored_total: number;
+  dropped_columns: unknown[];
+  preview_rows: Record<string, unknown>[];
+  csv?: string;
+};
+
+export type HarmonizeCampaignOptions = {
+  target?: string;
+  anonymize?: boolean;
+  replace?: boolean;
+  asyncJob?: boolean;
+};
+
+async function postMultipart<T>(path: string, fd: FormData): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(`${API}${path}`, { method: "POST", body: fd, headers: mutationHeaders() });
+  } catch {
+    throw new EngineError(0, "engine_unreachable");
+  }
+  if (!r.ok) throw await failure(r);
+  return (await r.json()) as T;
+}
+
+export function draftHarmonize(files: readonly File[], mode: "auto" | "offline" = "auto"): Promise<HarmonizeDraftResult> {
+  const fd = new FormData();
+  for (const file of files) fd.append("files", file);
+  fd.append("mode", mode);
+  return postMultipart<HarmonizeDraftResult>("/api/harmonize/draft", fd);
+}
+
+export function applyHarmonize(
+  files: readonly File[],
+  spec: Record<string, unknown> | string,
+  includeCsv = false,
+): Promise<HarmonizeApplyResult> {
+  const fd = new FormData();
+  for (const file of files) fd.append("files", file);
+  fd.append("spec_json", typeof spec === "string" ? spec : JSON.stringify(spec));
+  fd.append("include_csv", includeCsv ? "true" : "false");
+  return postMultipart<HarmonizeApplyResult>("/api/harmonize/apply", fd);
+}
+
+export async function harmonizeIntoCampaign(
+  campaignId: string,
+  files: readonly File[],
+  spec: Record<string, unknown> | string,
+  opts: HarmonizeCampaignOptions = {},
+): Promise<Record<string, unknown>> {
+  const fd = new FormData();
+  for (const file of files) fd.append("files", file);
+  fd.append("spec_json", typeof spec === "string" ? spec : JSON.stringify(spec));
+  if (opts.target) fd.append("target", opts.target);
+  if (opts.anonymize) fd.append("anonymize", "true");
+  if (opts.replace) fd.append("replace", "true");
+  const query = opts.asyncJob ? "?async_job=true" : "";
+  let r: Response;
+  try {
+    r = await fetch(`${API}/api/campaigns/${enc(campaignId)}/harmonize${query}`, {
+      method: "POST",
+      body: fd,
+      headers: mutationHeaders(),
+    });
+  } catch {
+    throw new EngineError(0, "engine_unreachable");
+  }
+  if (!r.ok) {
+    const d = await readJsonBody(r);
+    const refusal = campaignHasRunsRefusal(r.status, d);
+    if (refusal) throw refusal;
+    throw failureFrom(r.status, d);
+  }
+  return (await r.json()) as Record<string, unknown>;
+}
+
+// --- Label-only clone registry & titer history (kalos/api/routers/clones.py) -
+
+export type CloneStatus = "lead" | "backup" | "retired" | "candidate";
+
+export type CloneRecord = {
+  label: string;
+  status: CloneStatus;
+  fields: Record<string, string | number | null>;
+  updated_at: number;
+  updated_by: string | null;
+  created?: boolean;
+};
+
+export type ClonesList = {
+  campaign_id: string;
+  clones: CloneRecord[];
+  seen_in_data: string[];
+  unregistered_labels: string[];
+  max_clones: number;
+  seen_in_data_reason?: string;
+};
+
+export type ClonePutBody = {
+  status: CloneStatus;
+  host?: string | null;
+  parent_cell_bank?: string | null;
+  construct_id?: string | null;
+  phenotype_label?: string | null;
+  product?: string | null;
+  passage_at_banking?: number | string | null;
+  note?: string | null;
+};
+
+export type CloneTiterBasis = "harvest_titer" | "qP" | "space_time_yield";
+export type CloneTiterUnit = "g/L" | "mg/L" | "pg/cell/day" | "g/L/day";
+export type CloneAgeKind = "passage" | "generation" | "pdl";
+
+export type CloneTiterBody = {
+  measured_on?: string | null;
+  basis: CloneTiterBasis;
+  value: number;
+  unit: CloneTiterUnit;
+  scale_label?: string | null;
+  age_kind?: CloneAgeKind | null;
+  age_value?: number | null;
+  source_note?: string | null;
+  previous_id?: number | null;
+  reason?: string | null;
+};
+
+export type CloneTiterRow = CloneTiterBody & {
+  id: number;
+  label: string;
+  recorded_at: number;
+  actor: string | null;
+  basis_kind: "measured";
+  is_correction: boolean;
+};
+
+export type CloneTiterHistoryPage = {
+  campaign_id: string;
+  label: string;
+  limit: number;
+  history: { items: CloneTiterRow[]; has_more: boolean; next_before_id: number | null };
+  notes: string;
+};
+
+export const listClones = (campaignId: string): Promise<ClonesList> =>
+  call<ClonesList>(`/api/campaigns/${enc(campaignId)}/clones`);
+
+export const getClonesSummary = (campaignId: string): Promise<Record<string, unknown>> =>
+  call<Record<string, unknown>>(`/api/campaigns/${enc(campaignId)}/clones/summary`);
+
+export const putClone = (campaignId: string, label: string, body: ClonePutBody): Promise<{ campaign_id: string; clone: CloneRecord }> =>
+  call<{ campaign_id: string; clone: CloneRecord }>(`/api/campaigns/${enc(campaignId)}/clones/${enc(label)}`, jsonInit("PUT", body));
+
+export const getCloneTiterHistory = (
+  campaignId: string,
+  label: string,
+  opts: { limit?: number; beforeId?: number } = {},
+): Promise<CloneTiterHistoryPage> => {
+  const q = new URLSearchParams();
+  if (opts.limit != null) q.set("limit", String(opts.limit));
+  if (opts.beforeId != null) q.set("before_id", String(opts.beforeId));
+  return call<CloneTiterHistoryPage>(`/api/campaigns/${enc(campaignId)}/clones/${enc(label)}/titer-history${q.size ? `?${q}` : ""}`);
+};
+
+export const appendCloneTiter = (
+  campaignId: string,
+  label: string,
+  body: CloneTiterBody,
+): Promise<{ campaign_id: string; row: CloneTiterRow }> =>
+  call<{ campaign_id: string; row: CloneTiterRow }>(`/api/campaigns/${enc(campaignId)}/clones/${enc(label)}/titer-history`, jsonInit("POST", body));
+
+// --- Stage-6 CMC package export & audit chain verification -------------------
+
+export type CmcPackageResponse =
+  | { kind: "json"; data: Record<string, unknown>; contentSha256: string | null }
+  | { kind: "binary"; blob: Blob; filename: string | null; contentType: string | null; contentSha256: string | null };
+
+export async function exportCmcPackage(campaignId: string, body?: Record<string, unknown>): Promise<CmcPackageResponse> {
+  let r: Response;
+  try {
+    r = await fetch(`${API}/api/campaigns/${enc(campaignId)}/export/cmc-package`, jsonInit("POST", body));
+  } catch {
+    throw new EngineError(0, "engine_unreachable");
+  }
+  if (!r.ok) throw await failure(r);
+  const sha = r.headers?.get?.("x-kalos-content-sha256") ?? null;
+  const contentSha256 = sha && /^[0-9a-f]{64}$/.test(sha) ? sha : null;
+  const ct = r.headers?.get?.("content-type")?.toLowerCase() ?? "application/json";
+  if (ct.includes("application/json")) {
+    return { kind: "json", data: (await r.json()) as Record<string, unknown>, contentSha256 };
+  }
+  const cd = r.headers?.get?.("content-disposition") ?? "";
+  const m = /filename="?([^";]+)"?/i.exec(cd);
+  return {
+    kind: "binary",
+    blob: await r.blob(),
+    filename: m ? m[1] : null,
+    contentType: r.headers?.get?.("content-type") ?? null,
+    contentSha256,
+  };
+}
+
+export async function downloadCmcPackage(
+  campaignId: string,
+  bundleId: string,
+  format?: "zip" | "json",
+): Promise<CmcPackageResponse> {
+  const q = new URLSearchParams();
+  if (format) q.set("format", format);
+  let r: Response;
+  try {
+    r = await fetch(`${API}/api/campaigns/${enc(campaignId)}/export/cmc-package/${enc(bundleId)}${q.size ? `?${q}` : ""}`);
+  } catch {
+    throw new EngineError(0, "engine_unreachable");
+  }
+  if (!r.ok) throw await failure(r);
+  const sha = r.headers?.get?.("x-kalos-content-sha256") ?? null;
+  const contentSha256 = sha && /^[0-9a-f]{64}$/.test(sha) ? sha : null;
+  const ct = r.headers?.get?.("content-type")?.toLowerCase() ?? "application/octet-stream";
+  if (ct.includes("application/json")) {
+    return { kind: "json", data: (await r.json()) as Record<string, unknown>, contentSha256 };
+  }
+  const cd = r.headers?.get?.("content-disposition") ?? "";
+  const m = /filename="?([^";]+)"?/i.exec(cd);
+  return {
+    kind: "binary",
+    blob: await r.blob(),
+    filename: m ? m[1] : null,
+    contentType: r.headers?.get?.("content-type") ?? null,
+    contentSha256,
+  };
+}
+
+export type AuditVerifyResult = {
+  valid: boolean;
+  checked_rows?: number;
+  head_hash?: string | null;
+  broken_seq_id?: number | null;
+} & Record<string, unknown>;
+
+export const verifyAuditChain = (campaignId?: string): Promise<AuditVerifyResult> => {
+  const q = new URLSearchParams();
+  if (campaignId) q.set("campaign_id", campaignId);
+  return call<AuditVerifyResult>(`/api/audit/verify${q.size ? `?${q}` : ""}`);
+};
+
 export { API };

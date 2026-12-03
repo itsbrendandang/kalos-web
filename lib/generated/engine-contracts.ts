@@ -731,6 +731,7 @@ export interface _CQAConstraintIn {
 }
 
 export interface _CmcPackageBody {
+  calibrate_uncertainty?: boolean;
   cqa_constraints?: _CQAConstraintIn[] | null;
   format?: "zip" | "json";
   harmonize_spec?: Record<string, unknown> | null;
@@ -783,11 +784,6 @@ export interface _FillBody {
   values: Record<string, string>;
 }
 
-export interface _OperatingBound {
-  hi?: number | null;
-  lo?: number | null;
-}
-
 export interface _PatchBody {
   archived?: boolean | null;
   name?: string | null;
@@ -803,6 +799,7 @@ export interface _Proposal {
 
 export interface _RangesBody {
   basis?: "target";
+  calibrate_uncertainty?: boolean;
   cqa_constraints?: _CQAConstraintIn[] | null;
   nor_probability?: number | null;
   probability?: number;
@@ -834,10 +831,11 @@ export interface _SetupBody {
   bounds?: Record<string, _Bound>;
   covariates?: string[] | null;
   cqa_constraints?: _CqaConstraint[] | null;
+  cqa_min_prob?: number | null;
   goal?: "maximize" | "minimize";
   linear_constraints?: _Constraint[];
+  lod?: number | null;
   multi_objective?: boolean | null;
-  operating_bounds?: Record<string, _OperatingBound | unknown[]> | null;
   strain_column?: string | null;
   strain_level?: string | null;
   strain_policy?: "fixed" | "factor" | null;
@@ -893,7 +891,6 @@ export interface EngineSchemas {
   _DraftBody: _DraftBody;
   _EvidenceIn: _EvidenceIn;
   _FillBody: _FillBody;
-  _OperatingBound: _OperatingBound;
   _PatchBody: _PatchBody;
   _Proposal: _Proposal;
   _RangesBody: _RangesBody;

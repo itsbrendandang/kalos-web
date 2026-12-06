@@ -19,7 +19,7 @@ Each step fails closed; nothing reaches the engine until all of them pass.
 
 | # | Check | Failure |
 |---|---|---|
-| 1 | Method in {GET, HEAD, POST, PUT, PATCH, DELETE}; path matches the **exact** route table (method + segment pattern). Raw path has no `%2f %5c %2e %25 %00`, no `\`, no `.`/`..` segment; decoded segments have no `/ \ ? # %`, control chars, `.`/`..`, or empty value. | 405 / 404 |
+| 1 | Method in {GET, HEAD, POST, PUT, PATCH, DELETE}; path matches the **exact** route table (method + segment pattern). Raw path has no `%2f %5c %2e %25 %00`, no `\`, no `.`/`..` segment; decoded segments have no `/ \ ? # %`, control chars, `.`/`..`, or empty value (a clone `:label` segment may contain `?` and `#`, which are re-encoded upstream). | 405 / 404 |
 | 2 | Query ≤ 2 KB, no control characters; re-serialised, never forwarded raw. | 400 |
 | 3 | CSRF / origin (below). Body type per route: JSON or multipart only. | 403 / 415 |
 | 4 | **`requireApiSession()`** on the cookie header ONLY: Better Auth looks the session up in its database (no cookie cache), MFA must be satisfied, and the organization comes from the `member` table. | 401 anonymous/expired/revoked; 403 `mfa_required`; 403 `no_organization` |
@@ -30,8 +30,8 @@ Each step fails closed; nothing reaches the engine until all of them pass.
 | 9 | Mint a 60 s EdDSA token for this one request; forward with an allow-listed header set and a timeout (`KALOS_ENGINE_TIMEOUT_MS`, default 120 s). | 503 key unavailable; 504 timeout; 502 unreachable |
 
 Response path: only `content-type`, `retry-after`, `content-disposition`, and
-the raw-rows CSV's `X-Kalos-Content-Sha256` (64 hex) and `X-Kalos-Anonymized`
-(`true`/`false`), shape-checked, pass back. `Set-Cookie`, `Server`, engine error bodies (5xx) and redirects never
+the exports' `X-Kalos-Content-Sha256` (64 hex), `X-Kalos-Anonymized`
+(`true`/`false`) and the CMC package's `X-Kalos-Bundle-Id` (`cmc_` + 32 hex), shape-checked, pass back. `Set-Cookie`, `Server`, engine error bodies (5xx) and redirects never
 reach the browser. An engine 401 becomes 502 `engine_auth_failed` so it never
 looks like a sign-out. Every response carries `Cache-Control: no-store`,
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,

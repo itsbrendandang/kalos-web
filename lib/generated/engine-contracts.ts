@@ -114,6 +114,14 @@ export const ENGINE_ROUTE_SCOPES = [
   },
   {
     "method": "GET",
+    "path": "/api/audit/verify",
+    "scopes": [
+      "read"
+    ],
+    "auth": "required"
+  },
+  {
+    "method": "GET",
     "path": "/api/campaign",
     "scopes": [
       "read"
@@ -247,6 +255,22 @@ export const ENGINE_ROUTE_SCOPES = [
     "auth": "required"
   },
   {
+    "method": "POST",
+    "path": "/api/campaigns/{campaign_id}/export/cmc-package",
+    "scopes": [
+      "write"
+    ],
+    "auth": "required"
+  },
+  {
+    "method": "GET",
+    "path": "/api/campaigns/{campaign_id}/export/cmc-package/{bundle_id}",
+    "scopes": [
+      "read"
+    ],
+    "auth": "required"
+  },
+  {
     "method": "GET",
     "path": "/api/campaigns/{campaign_id}/export/rows",
     "scopes": [
@@ -275,6 +299,14 @@ export const ENGINE_ROUTE_SCOPES = [
     "path": "/api/campaigns/{campaign_id}/gates/{gate}/history",
     "scopes": [
       "read"
+    ],
+    "auth": "required"
+  },
+  {
+    "method": "POST",
+    "path": "/api/campaigns/{campaign_id}/harmonize",
+    "scopes": [
+      "write"
     ],
     "auth": "required"
   },
@@ -431,6 +463,22 @@ export const ENGINE_ROUTE_SCOPES = [
     "auth": "required"
   },
   {
+    "method": "POST",
+    "path": "/api/harmonize/apply",
+    "scopes": [
+      "write"
+    ],
+    "auth": "required"
+  },
+  {
+    "method": "POST",
+    "path": "/api/harmonize/draft",
+    "scopes": [
+      "write"
+    ],
+    "auth": "required"
+  },
+  {
     "method": "GET",
     "path": "/api/jobs/{job_id}",
     "scopes": [
@@ -510,6 +558,14 @@ export const ENGINE_ROUTE_SCOPES = [
   },
   {
     "method": "GET",
+    "path": "/metrics",
+    "scopes": [
+      "read"
+    ],
+    "auth": "required"
+  },
+  {
+    "method": "GET",
     "path": "/readyz",
     "scopes": [],
     "auth": "public"
@@ -532,6 +588,7 @@ export interface EngineApiPaths {
   "/api/assist/sop/{draft_id}/export": "GET";
   "/api/assist/sop/{draft_id}/fill": "POST";
   "/api/assist/sop/{draft_id}/revise": "POST";
+  "/api/audit/verify": "GET";
   "/api/campaign": "GET";
   "/api/campaign/reanalyze": "POST";
   "/api/campaign/result": "POST";
@@ -545,10 +602,13 @@ export interface EngineApiPaths {
   "/api/campaigns/{campaign_id}/clones/summary": "GET";
   "/api/campaigns/{campaign_id}/clones/{label}": "PUT";
   "/api/campaigns/{campaign_id}/clones/{label}/titer-history": "GET" | "POST";
+  "/api/campaigns/{campaign_id}/export/cmc-package": "POST";
+  "/api/campaigns/{campaign_id}/export/cmc-package/{bundle_id}": "GET";
   "/api/campaigns/{campaign_id}/export/rows": "GET";
   "/api/campaigns/{campaign_id}/gates": "GET";
   "/api/campaigns/{campaign_id}/gates/{gate}": "PUT";
   "/api/campaigns/{campaign_id}/gates/{gate}/history": "GET";
+  "/api/campaigns/{campaign_id}/harmonize": "POST";
   "/api/campaigns/{campaign_id}/jobs": "GET" | "POST";
   "/api/campaigns/{campaign_id}/operating-ranges": "GET" | "POST";
   "/api/campaigns/{campaign_id}/reanalyze": "POST";
@@ -564,6 +624,8 @@ export interface EngineApiPaths {
   "/api/campaigns/{campaign_id}/track-record": "GET";
   "/api/campaigns/{campaign_id}/track-record/runs": "GET";
   "/api/campaigns/{campaign_id}/upload": "POST";
+  "/api/harmonize/apply": "POST";
+  "/api/harmonize/draft": "POST";
   "/api/jobs/{job_id}": "GET";
   "/api/jobs/{job_id}/cancel": "POST";
   "/api/latest": "GET";
@@ -574,7 +636,30 @@ export interface EngineApiPaths {
   "/api/scale/readout.json": "POST";
   "/api/single": "GET";
   "/healthz": "GET";
+  "/metrics": "GET";
   "/readyz": "GET";
+}
+
+export interface Body_apply_packet_harmonize_api_harmonize_apply_post {
+  campaign_id?: string | null;
+  files: string[];
+  include_csv?: boolean;
+  spec_json: string;
+}
+
+export interface Body_draft_packet_harmonize_api_harmonize_draft_post {
+  campaign_id?: string | null;
+  files: string[];
+  mode?: "auto" | "offline";
+}
+
+export interface Body_harmonize_into_campaign_api_campaigns__campaign_id__harmonize_post {
+  anonymize?: boolean;
+  async_job?: boolean;
+  files: string[];
+  replace?: boolean;
+  spec_json: string;
+  target?: string;
 }
 
 export interface Body_run_uploaded_api_run_post {
@@ -636,10 +721,38 @@ export interface _Bound {
   lo: number;
 }
 
+export interface _CQAConstraintIn {
+  column: string;
+  high?: number | null;
+  low?: number | null;
+  op?: ">=" | "<=" | "at_least" | "at_most" | "between";
+  probability?: number | null;
+  threshold?: number | null;
+}
+
+export interface _CmcPackageBody {
+  calibrate_uncertainty?: boolean;
+  cqa_constraints?: _CQAConstraintIn[] | null;
+  format?: "zip" | "json";
+  harmonize_spec?: Record<string, unknown> | null;
+  nor_probability?: number | null;
+  probability?: number;
+  scale_column?: string | null;
+  source_hashes?: Record<string, string> | null;
+  threshold?: number | null;
+}
+
 export interface _Constraint {
   coefficients: Record<string, number>;
   op: "<=" | ">=";
   rhs: number;
+}
+
+export interface _CqaConstraint {
+  column: string;
+  hard?: boolean;
+  lower?: number | null;
+  upper?: number | null;
 }
 
 export interface _CreateBody {
@@ -650,6 +763,8 @@ export interface _DecisionBody {
   decision: "go" | "no_go" | "pending";
   evidence?: _EvidenceIn[];
   note: string;
+  override?: boolean;
+  override_reason?: string | null;
 }
 
 export interface _DraftBody {
@@ -684,7 +799,11 @@ export interface _Proposal {
 
 export interface _RangesBody {
   basis?: "target";
+  calibrate_uncertainty?: boolean;
+  cqa_constraints?: _CQAConstraintIn[] | null;
+  nor_probability?: number | null;
   probability?: number;
+  scale_column?: string | null;
   threshold?: number | null;
 }
 
@@ -711,8 +830,12 @@ export interface _RunResultBody {
 export interface _SetupBody {
   bounds?: Record<string, _Bound>;
   covariates?: string[] | null;
+  cqa_constraints?: _CqaConstraint[] | null;
+  cqa_min_prob?: number | null;
   goal?: "maximize" | "minimize";
   linear_constraints?: _Constraint[];
+  lod?: number | null;
+  multi_objective?: boolean | null;
   strain_column?: string | null;
   strain_level?: string | null;
   strain_policy?: "fixed" | "factor" | null;
@@ -747,6 +870,9 @@ export interface _SuggestBody {
 }
 
 export interface EngineSchemas {
+  Body_apply_packet_harmonize_api_harmonize_apply_post: Body_apply_packet_harmonize_api_harmonize_apply_post;
+  Body_draft_packet_harmonize_api_harmonize_draft_post: Body_draft_packet_harmonize_api_harmonize_draft_post;
+  Body_harmonize_into_campaign_api_campaigns__campaign_id__harmonize_post: Body_harmonize_into_campaign_api_campaigns__campaign_id__harmonize_post;
   Body_run_uploaded_api_run_post: Body_run_uploaded_api_run_post;
   Body_scale_readout_api_scale_readout_post: Body_scale_readout_api_scale_readout_post;
   Body_scale_readout_json_api_scale_readout_json_post: Body_scale_readout_json_api_scale_readout_json_post;
@@ -756,7 +882,10 @@ export interface EngineSchemas {
   ValidationError: ValidationError;
   _AskBody: _AskBody;
   _Bound: _Bound;
+  _CQAConstraintIn: _CQAConstraintIn;
+  _CmcPackageBody: _CmcPackageBody;
   _Constraint: _Constraint;
+  _CqaConstraint: _CqaConstraint;
   _CreateBody: _CreateBody;
   _DecisionBody: _DecisionBody;
   _DraftBody: _DraftBody;

@@ -47,6 +47,17 @@ describe("engine route table (lib/server/engine-routes.ts)", () => {
     ["GET", "api/assist/index/status", ["campaigns:read"]],
     ["GET", "api/assist/review/roles", ["campaigns:read"]],
     ["POST", "api/assist/review", ["campaigns:read"]],
+    ["POST", "api/harmonize/draft", ["campaigns:write"]],
+    ["POST", "api/harmonize/apply", ["campaigns:write"]],
+    ["POST", `api/campaigns/${CMP}/harmonize`, ["campaigns:write"]],
+    ["GET", `api/campaigns/${CMP}/clones`, ["campaigns:read"]],
+    ["GET", `api/campaigns/${CMP}/clones/summary`, ["campaigns:read"]],
+    ["PUT", `api/campaigns/${CMP}/clones/CHO-B07`, ["campaigns:write"]],
+    ["POST", `api/campaigns/${CMP}/clones/CHO-B07/titer-history`, ["campaigns:write"]],
+    ["GET", `api/campaigns/${CMP}/clones/CHO-B07/titer-history`, ["campaigns:read"]],
+    ["POST", `api/campaigns/${CMP}/export/cmc-package`, ["campaigns:write"]],
+    ["GET", `api/campaigns/${CMP}/export/cmc-package/cmc_0123456789abcdef0123456789abcdef`, ["campaigns:read"]],
+    ["GET", "api/audit/verify", ["campaigns:read"]],
   ])("%s /%s -> %j", (method, path, scopes) => {
     const m = matchEngineRoute(method, path.split("/"));
     expect(m.kind).toBe("ok");
@@ -55,7 +66,7 @@ describe("engine route table (lib/server/engine-routes.ts)", () => {
 
   it("every proxied route exists in the engine's scope manifest and mints exactly the scopes it enforces", () => {
     for (const r of ENGINE_ROUTES) {
-      const path = `/${r.pattern.map((seg, i) => (seg === ":id" ? `{${r.pattern[i - 1]}}` : seg)).join("/")}`;
+      const path = `/${r.pattern.map((seg, i) => (seg === ":id" ? `{${r.pattern[i - 1]}}` : seg === ":label" ? "{label}" : seg)).join("/")}`;
       const pattern = new RegExp(`^${path.replace(/\{[^}]+\}/g, "\\{[a-z_]+\\}").replace(/\./g, "\\.")}$`);
       const hits = MANIFEST.filter((m) => m.method === r.method && pattern.test(m.path));
       expect(hits, `${r.method} ${path}`).toHaveLength(1);
@@ -163,6 +174,56 @@ describe("engine route table (lib/server/engine-routes.ts)", () => {
     expect(matchEngineRoute("GET", ["api", "campaigns", "cmp_x.y"]).kind).toBe("not_found");
     expect(matchEngineRoute("GET", ["api", "campaigns", "x".repeat(129)]).kind).toBe("not_found");
     expect(matchEngineRoute("PUT", ["api", "campaigns", CMP, "gates", "S1.x"]).kind).toBe("not_found");
+  });
+
+  it("clone label segments follow engine label rules and distinguish summary vs :label", () => {
+    // Engine rule (kalos/campaigns/clone_registry.py): 1..64 chars, not blank, no control chars.
+    // "?" and "#" are legal labels; the proxy re-encodes each segment upstream.
+    for (const label of ["CHO-B07", "Clone_1", "Clone.1", "Clone 1", "Clone #7", "Clone?", "x".repeat(64)]) {
+      const put = matchEngineRoute("PUT", ["api", "campaigns", CMP, "clones", label]);
+      expect(put.kind, label).toBe("ok");
+      const postHist = matchEngineRoute("POST", ["api", "campaigns", CMP, "clones", label, "titer-history"]);
+      expect(postHist.kind, label).toBe("ok");
+      const getHist = matchEngineRoute("GET", ["api", "campaigns", CMP, "clones", label, "titer-history"]);
+      expect(getHist.kind, label).toBe("ok");
+    }
+    expect(matchEngineRoute("GET", ["api", "campaigns", CMP, "clones", "summary"]).kind).toBe("ok");
+    expect(matchEngineRoute("PUT", ["api", "campaigns", CMP, "clones", "summary"]).kind).toBe("ok");
+    expect(matchEngineRoute("GET", ["api", "campaigns", CMP, "clones", "CHO-B07"])).toEqual({
+      kind: "method_not_allowed",
+      allow: ["PUT"],
+    });
+    expect(matchEngineRoute("GET", ["api", "campaigns", CMP, "clones", "CHO-B07", "history"]).kind).toBe("not_found");
+    for (const bad of ["", "   ", ".", "..", "x".repeat(65), "a/b", "a\\b", "a\u0007b", "a%2fb"]) {
+      expect(matchEngineRoute("PUT", ["api", "campaigns", CMP, "clones", bad]).kind, JSON.stringify(bad)).toBe("not_found");
+    }
+  });
+
+  it("roadmap routes declare the expected body kinds", () => {
+    for (const p of ["api/harmonize/draft", "api/harmonize/apply", `api/campaigns/${CMP}/harmonize`]) {
+      const m = matchEngineRoute("POST", p.split("/"));
+      expect(m.kind === "ok" && m.route.body, p).toBe("multipart");
+    }
+    expect(matchEngineRoute("PUT", ["api", "campaigns", CMP, "clones", "CHO-B07"])).toMatchObject({
+      kind: "ok",
+      route: { body: "json", scopes: ["campaigns:write"] },
+    });
+    expect(matchEngineRoute("POST", ["api", "campaigns", CMP, "clones", "CHO-B07", "titer-history"])).toMatchObject({
+      kind: "ok",
+      route: { body: "json", scopes: ["campaigns:write"] },
+    });
+    expect(matchEngineRoute("POST", ["api", "campaigns", CMP, "export", "cmc-package"])).toMatchObject({
+      kind: "ok",
+      route: { body: "json", scopes: ["campaigns:write"] },
+    });
+    expect(matchEngineRoute("GET", ["api", "audit", "verify"])).toMatchObject({
+      kind: "ok",
+      route: { body: "none", scopes: ["campaigns:read"] },
+    });
+    expect(matchEngineRoute("POST", ["api", "audit", "verify"])).toEqual({
+      kind: "method_not_allowed",
+      allow: ["GET", "HEAD"],
+    });
   });
 });
 

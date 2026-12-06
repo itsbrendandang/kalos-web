@@ -32,7 +32,7 @@ export type BodyKind = "none" | "json" | "multipart";
 
 export interface EngineRoute {
   method: Exclude<ProxyMethod, "HEAD">;
-  /** Literal segments, or ":id" for an opaque id segment. */
+  /** Literal segments, ":id" for an opaque id segment, or ":label" for a clone label segment. */
   pattern: readonly string[];
   scopes: readonly EngineScope[];
   body: BodyKind;
@@ -105,10 +105,30 @@ export const ENGINE_ROUTES: readonly EngineRoute[] = Object.freeze([
   route("POST", "api/campaigns/:id/reanalyze/jobs", W, "json"),
   route("GET", "api/jobs/:id", R, "none"),
   route("POST", "api/jobs/:id/cancel", W, "json"),
+  // Multi-file packet harmonization (kalos/api/routers/harmonize.py).
+  route("POST", "api/harmonize/draft", W, "multipart"),
+  route("POST", "api/harmonize/apply", W, "multipart"),
+  route("POST", "api/campaigns/:id/harmonize", W, "multipart"),
+  // Label-only clone registry and append-only titer history (kalos/api/routers/clones.py).
+  route("GET", "api/campaigns/:id/clones", R, "none"),
+  route("GET", "api/campaigns/:id/clones/summary", R, "none"),
+  route("PUT", "api/campaigns/:id/clones/:label", W, "json"),
+  route("POST", "api/campaigns/:id/clones/:label/titer-history", W, "json"),
+  route("GET", "api/campaigns/:id/clones/:label/titer-history", R, "none"),
+  // Stage-6 CMC package export & audit hash-chain verification (kalos/api/routers/exports.py).
+  route("POST", "api/campaigns/:id/export/cmc-package", W, "json"),
+  route("GET", "api/campaigns/:id/export/cmc-package/:id", R, "none"),
+  route("GET", "api/audit/verify", R, "none"),
 ]);
 
 /** Opaque id segments (campaign ids `cmp_<hex>`, run ids `<hex>`). The engine validates the exact format. */
 const ID_SEGMENT = /^[A-Za-z0-9_-]{1,128}$/;
+/**
+ * Clone labels: 1..64 non-blank characters without control chars (kalos/campaigns/clone_registry.py).
+ * "?" and "#" are legal labels (the proxy re-encodes each segment upstream); "/", "\\" and "%" stay
+ * excluded so a label can't change the upstream path or smuggle an escape.
+ */
+const LABEL_SEGMENT = /^(?!\.\.?$)(?=.*\S)[^\u0000-\u001f\u007f\\/%]{1,64}$/;
 const MAX_SEGMENTS = 8;
 
 /**
@@ -137,7 +157,11 @@ export function isSafeRawPath(rawPathname: string): boolean {
 
 function matches(pattern: readonly string[], segments: readonly string[]): boolean {
   if (pattern.length !== segments.length) return false;
-  return pattern.every((p, i) => (p === ":id" ? ID_SEGMENT.test(segments[i]) : p === segments[i]));
+  return pattern.every((p, i) => {
+    if (p === ":id") return ID_SEGMENT.test(segments[i]);
+    if (p === ":label") return LABEL_SEGMENT.test(segments[i]);
+    return isSafeSegment(segments[i]) && p === segments[i];
+  });
 }
 
 export type RouteMatch =
@@ -148,7 +172,7 @@ export type RouteMatch =
 /** Match method + decoded segments against the table. HEAD is allowed wherever GET is. */
 export function matchEngineRoute(method: string, segments: readonly string[]): RouteMatch {
   if (!Array.isArray(segments) || segments.length === 0 || segments.length > MAX_SEGMENTS) return { kind: "not_found" };
-  if (!segments.every(isSafeSegment)) return { kind: "not_found" };
+  // isSafeSegment applies to every non-label segment (see matches); labels use LABEL_SEGMENT.
   const candidates = ENGINE_ROUTES.filter((r) => matches(r.pattern, segments));
   if (candidates.length === 0) return { kind: "not_found" };
   const m = method.toUpperCase();

@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "skills": {
+    "kalos-web-engine-contracts": {
+      "source": "kalos-web",
+      "sourceType": "local",
+      "skillPath": ".agents/skills/kalos-web-engine-contracts/SKILL.md",
+      "computedHash": "b104a56800fe96fd43866acf7dbd6999d11b30a24fa07b2ea89ed8ba8fef2c3c",
+      "installMode": "copy",
+      "attribution": "Kalos contributors; Apache-2.0."
+    },
+    "kalos-web-ui-workflows": {
+      "source": "kalos-web",
+      "sourceType": "local",
+      "skillPath": ".agents/skills/kalos-web-ui-workflows/SKILL.md",
+      "computedHash": "4d96a5ec3fc6702554da8041a71373a41d36167d2503852350dfa5efae1a9e47",
+      "installMode": "copy",
+      "attribution": "Kalos contributors; Apache-2.0."
+    }
+  }
+}

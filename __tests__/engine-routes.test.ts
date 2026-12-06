@@ -177,7 +177,9 @@ describe("engine route table (lib/server/engine-routes.ts)", () => {
   });
 
   it("clone label segments follow engine label rules and distinguish summary vs :label", () => {
-    for (const label of ["CHO-B07", "Clone_1", "Clone.1", "Clone 1"]) {
+    // Engine rule (kalos/campaigns/clone_registry.py): 1..64 chars, not blank, no control chars.
+    // "?" and "#" are legal labels; the proxy re-encodes each segment upstream.
+    for (const label of ["CHO-B07", "Clone_1", "Clone.1", "Clone 1", "Clone #7", "Clone?", "x".repeat(64)]) {
       const put = matchEngineRoute("PUT", ["api", "campaigns", CMP, "clones", label]);
       expect(put.kind, label).toBe("ok");
       const postHist = matchEngineRoute("POST", ["api", "campaigns", CMP, "clones", label, "titer-history"]);
@@ -192,7 +194,7 @@ describe("engine route table (lib/server/engine-routes.ts)", () => {
       allow: ["PUT"],
     });
     expect(matchEngineRoute("GET", ["api", "campaigns", CMP, "clones", "CHO-B07", "history"]).kind).toBe("not_found");
-    for (const bad of ["", "   ", ".", "..", "x".repeat(65), "a/b", "a?b", "a#b"]) {
+    for (const bad of ["", "   ", ".", "..", "x".repeat(65), "a/b", "a\\b", "a\u0007b", "a%2fb"]) {
       expect(matchEngineRoute("PUT", ["api", "campaigns", CMP, "clones", bad]).kind, JSON.stringify(bad)).toBe("not_found");
     }
   });

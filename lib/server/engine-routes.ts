@@ -123,8 +123,12 @@ export const ENGINE_ROUTES: readonly EngineRoute[] = Object.freeze([
 
 /** Opaque id segments (campaign ids `cmp_<hex>`, run ids `<hex>`). The engine validates the exact format. */
 const ID_SEGMENT = /^[A-Za-z0-9_-]{1,128}$/;
-/** Clone labels: 1..64 non-blank characters without control chars or path/escape chars (kalos/campaigns/clone_registry.py). */
-const LABEL_SEGMENT = /^(?!\.\.?$)(?=.*\S)[^\u0000-\u001f\u007f\\/?#%]{1,64}$/;
+/**
+ * Clone labels: 1..64 non-blank characters without control chars (kalos/campaigns/clone_registry.py).
+ * "?" and "#" are legal labels (the proxy re-encodes each segment upstream); "/", "\\" and "%" stay
+ * excluded so a label can't change the upstream path or smuggle an escape.
+ */
+const LABEL_SEGMENT = /^(?!\.\.?$)(?=.*\S)[^\u0000-\u001f\u007f\\/%]{1,64}$/;
 const MAX_SEGMENTS = 8;
 
 /**
@@ -156,7 +160,7 @@ function matches(pattern: readonly string[], segments: readonly string[]): boole
   return pattern.every((p, i) => {
     if (p === ":id") return ID_SEGMENT.test(segments[i]);
     if (p === ":label") return LABEL_SEGMENT.test(segments[i]);
-    return p === segments[i];
+    return isSafeSegment(segments[i]) && p === segments[i];
   });
 }
 
@@ -168,7 +172,7 @@ export type RouteMatch =
 /** Match method + decoded segments against the table. HEAD is allowed wherever GET is. */
 export function matchEngineRoute(method: string, segments: readonly string[]): RouteMatch {
   if (!Array.isArray(segments) || segments.length === 0 || segments.length > MAX_SEGMENTS) return { kind: "not_found" };
-  if (!segments.every(isSafeSegment)) return { kind: "not_found" };
+  // isSafeSegment applies to every non-label segment (see matches); labels use LABEL_SEGMENT.
   const candidates = ENGINE_ROUTES.filter((r) => matches(r.pattern, segments));
   if (candidates.length === 0) return { kind: "not_found" };
   const m = method.toUpperCase();

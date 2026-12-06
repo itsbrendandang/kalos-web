@@ -94,7 +94,7 @@ export const PROXY_SECURITY_HEADERS: Readonly<Record<string, string>> = Object.f
 
 /**
  * Engine response headers that are passed back. Everything else (Set-Cookie, Server, framing, ...) is dropped.
- * The two X-Kalos-* headers describe the raw-rows CSV export (its SHA-256 and whether names are anonymized);
+ * The X-Kalos-* headers describe an export (its SHA-256, whether names are anonymized, the CMC package bundle id);
  * they carry no secret and are validated before they are passed.
  */
 const RESPONSE_HEADER_ALLOWLIST = ["content-type", "retry-after", "content-disposition", "x-kalos-content-sha256", "x-kalos-anonymized", "x-kalos-bundle-id"] as const;

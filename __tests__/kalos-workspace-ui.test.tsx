@@ -19,6 +19,9 @@ import { NorParExplorer } from "@/components/report/nor-par-explorer";
 import { CloneScalePanel } from "@/components/scale/clone-scale-panel";
 import { GatePanel } from "@/components/scale/gate-panel";
 import { BatchPasteGrid } from "@/components/validate/batch-paste-grid";
+import { CycleStepper } from "@/components/kit/cycle-stepper";
+import { RawDataInspector } from "@/components/workspace/raw-data-inspector";
+import { WorkspaceSelectionProvider } from "@/components/workspace/selection-context";
 import { CampaignWorkspaceFrame } from "@/components/workspace/campaign-workspace-frame";
 import { LinkedPlot } from "@/components/workspace/linked-plot";
 import { EngineDataProvider } from "@/hooks/use-engine";
@@ -340,8 +343,173 @@ describe("Scale-Up clones & 409 gate_blocked override modal", () => {
       }),
     );
 
-    render(<CloneScalePanel campaignId={ID} analysis={SAMPLE_ANALYSIS} readOnly={false} />);
-    expect(await screen.findByText("C-114")).toBeTruthy();
+    render(
+      <CloneScalePanel
+        campaignId={ID}
+        analysis={{
+          ...SAMPLE_ANALYSIS,
+          strain_summary: {
+            available: true,
+            reason: null,
+            column: "clone",
+            source: "data",
+            policy: "fixed",
+            fixed_level: null,
+            reference_level: "C-114",
+            target: "titer_g_L",
+            refusals: [],
+            levels: [
+              {
+                label: "C-114",
+                n_runs: 6,
+                n_recipes: 3,
+                n_replicated_recipes: 1,
+                n_fitted: 6,
+                rounds: null,
+                scales: ["2 L", "50 L"],
+                flags: [],
+                outcomes: {
+                  titer_g_L: {
+                    basis: "measured",
+                    n_runs: 6,
+                    n_missing: 0,
+                    n_recipes: 3,
+                    n_replicated_recipes: 1,
+                    mean: 3.9,
+                    sd: 0.2,
+                    median: 3.9,
+                    min: 3.6,
+                    max: 4.1,
+                    best: 4.1,
+                    best_run_id: null,
+                    ci95: null,
+                    ci_reason: null,
+                    coverage: 0.95,
+                    replicate_sd: null,
+                    replicate_sd_reason: null,
+                    by_scale: {
+                      "2 L": {
+                        basis: "measured",
+                        n_runs: 3,
+                        n_missing: 0,
+                        n_recipes: 2,
+                        n_replicated_recipes: 1,
+                        mean: 4.2,
+                        sd: 0.1,
+                        median: 4.2,
+                        min: 4.1,
+                        max: 4.3,
+                        best: 4.3,
+                        best_run_id: null,
+                        ci95: null,
+                        ci_reason: null,
+                        coverage: 0.95,
+                        replicate_sd: null,
+                        replicate_sd_reason: null,
+                      },
+                      "50 L": {
+                        basis: "measured",
+                        n_runs: 3,
+                        n_missing: 0,
+                        n_recipes: 2,
+                        n_replicated_recipes: 1,
+                        mean: 3.5,
+                        sd: 0.1,
+                        median: 3.5,
+                        min: 3.4,
+                        max: 3.6,
+                        best: 3.6,
+                        best_run_id: null,
+                        ci95: null,
+                        ci_reason: null,
+                        coverage: 0.95,
+                        replicate_sd: null,
+                        replicate_sd_reason: null,
+                      },
+                    },
+                  },
+                },
+              },
+              {
+                label: "C-207",
+                n_runs: 6,
+                n_recipes: 3,
+                n_replicated_recipes: 1,
+                n_fitted: 6,
+                rounds: null,
+                scales: ["2 L", "50 L"],
+                flags: [],
+                outcomes: {
+                  titer_g_L: {
+                    basis: "measured",
+                    n_runs: 6,
+                    n_missing: 0,
+                    n_recipes: 3,
+                    n_replicated_recipes: 1,
+                    mean: 4.0,
+                    sd: 0.2,
+                    median: 4.0,
+                    min: 3.7,
+                    max: 4.4,
+                    best: 4.4,
+                    best_run_id: null,
+                    ci95: null,
+                    ci_reason: null,
+                    coverage: 0.95,
+                    replicate_sd: null,
+                    replicate_sd_reason: null,
+                    by_scale: {
+                      "2 L": {
+                        basis: "measured",
+                        n_runs: 3,
+                        n_missing: 0,
+                        n_recipes: 2,
+                        n_replicated_recipes: 1,
+                        mean: 3.8,
+                        sd: 0.1,
+                        median: 3.8,
+                        min: 3.7,
+                        max: 3.9,
+                        best: 3.9,
+                        best_run_id: null,
+                        ci95: null,
+                        ci_reason: null,
+                        coverage: 0.95,
+                        replicate_sd: null,
+                        replicate_sd_reason: null,
+                      },
+                      "50 L": {
+                        basis: "measured",
+                        n_runs: 3,
+                        n_missing: 0,
+                        n_recipes: 2,
+                        n_replicated_recipes: 1,
+                        mean: 4.3,
+                        sd: 0.1,
+                        median: 4.3,
+                        min: 4.2,
+                        max: 4.4,
+                        best: 4.4,
+                        best_run_id: null,
+                        ci95: null,
+                        ci_reason: null,
+                        coverage: 0.95,
+                        replicate_sd: null,
+                        replicate_sd_reason: null,
+                      },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        }}
+        readOnly={false}
+      />,
+    );
+    expect(await screen.findByText(/Rank reversal: C-114 → C-207/)).toBeTruthy();
+    expect(screen.getAllByText("C-114").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("C-207")).toBeTruthy();
     expect(await screen.findByText(/pdl 20: 4\.1/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Status for clone C-114"), { target: { value: "backup" } });
     await waitFor(() => expect(putStatus).toBe("backup"));
@@ -376,35 +544,70 @@ describe("Report Stage-6 CMC, Audit verification & NOR/PAR explorer", () => {
     );
 
     render(
-      <div className="flex flex-col gap-4">
-        <AuditVerifyPanel campaignId={ID} pkg={SAMPLE_PKG} />
-        <CmcDossierPanel campaignId={ID} />
-        <NorParExplorer
-          campaignId={ID}
-          pkg={SAMPLE_PKG}
-          last={{
-            status: "answered",
-            request: { threshold: 2.0, probability: 0.9, basis: "target" },
-            requested_at: "2026-12-07T00:00:00Z",
-            outcome: {
-              status: "computed",
-              method: "gp_posterior_box",
-              basis: "predicted",
-              model_based: true,
-              must_verify_experimentally: true,
-              statement: "ok",
-              rule: {},
-              fraction_of_design_space_meeting_rule: 0.65,
-              joint_feasibility: { joint_method: "product_of_independent_marginals" },
-              ranges: [
-                { feature: "temperature_C", low: 34.5, high: 36.0, nor_low: 34.8, nor_high: 35.6, par_low: 34.0, par_high: 36.2, design_low: 33, design_high: 37, basis: "model mean" },
-                { feature: "feed_pct_d", low: 3.0, high: 5.5, nor_low: 3.5, nor_high: 5.0, par_low: 2.5, par_high: 6.0, design_low: 2, design_high: 6, basis: "model mean" },
-              ],
-            },
-          }}
-          onResult={() => {}}
-        />
-      </div>,
+      <WorkspaceSelectionProvider>
+        <div className="flex flex-col gap-4">
+          <AuditVerifyPanel campaignId={ID} pkg={SAMPLE_PKG} />
+          <CmcDossierPanel campaignId={ID} />
+          <NorParExplorer
+            campaignId={ID}
+            pkg={SAMPLE_PKG}
+            last={{
+              status: "answered",
+              request: { threshold: 2.0, probability: 0.9, basis: "target" },
+              requested_at: "2026-12-07T00:00:00Z",
+              outcome: {
+                status: "computed",
+                method: "gp_posterior_box",
+                basis: "predicted",
+                model_based: true,
+                must_verify_experimentally: true,
+                statement: "ok",
+                rule: {},
+                fraction_of_design_space_meeting_rule: 0.65,
+                joint_feasibility: { joint_method: "product_of_independent_marginals" },
+                ranges: [
+                  { feature: "temperature_C", low: 34.5, high: 36.0, design_low: 33, design_high: 37, basis: "model mean" },
+                  { feature: "feed_pct_d", low: 3.0, high: 5.5, design_low: 2, design_high: 6, basis: "model mean" },
+                ],
+                nor: {
+                  ranges: [
+                    { feature: "temperature_C", low: 34.8, high: 35.6, design_low: 33, design_high: 37, basis: "model mean" },
+                    { feature: "feed_pct_d", low: 3.5, high: 5.0, design_low: 2, design_high: 6, basis: "model mean" },
+                  ],
+                },
+                by_scale: [
+                  {
+                    scale_L: 2,
+                    status: "computed",
+                    par: {
+                      fraction_meeting_rule: 0.72,
+                      ranges: [
+                        { feature: "temperature_C", low: 34.6, high: 35.9, design_low: 33, design_high: 37, basis: "model mean" },
+                        { feature: "feed_pct_d", low: 3.2, high: 5.2, design_low: 2, design_high: 6, basis: "model mean" },
+                      ],
+                    },
+                    nor: {
+                      ranges: [
+                        { feature: "temperature_C", low: 34.8, high: 35.4, design_low: 33, design_high: 37, basis: "model mean" },
+                        { feature: "feed_pct_d", low: 3.8, high: 4.5, design_low: 2, design_high: 6, basis: "model mean" },
+                      ],
+                    },
+                  },
+                  {
+                    scale_L: 50,
+                    status: "observed_only",
+                    n_measured_runs: 4,
+                    measured_mean: 4.25,
+                    meets_threshold_count: 4,
+                  },
+                ],
+              },
+            }}
+            onResult={() => {}}
+          />
+          <RawDataInspector />
+        </div>
+      </WorkspaceSelectionProvider>,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Verify audit chain" }));
@@ -417,5 +620,32 @@ describe("Report Stage-6 CMC, Audit verification & NOR/PAR explorer", () => {
     expect(screen.getByText(/dossier\.json · audit_verification\.json/)).toBeTruthy();
     expect(screen.getByText(/product_of_independent_marginals/)).toBeTruthy();
     expect(calls.some((c) => c.includes("/export/cmc-package"))).toBe(true);
+
+    // Array by_scale pills: click 2 L, click NOR box -> registers & populates R-0001 in RawDataInspector
+    fireEvent.click(screen.getByRole("button", { name: "2 L" }));
+    fireEvent.click(screen.getByText("NOR", { selector: "text" }));
+    expect(await screen.findByText("1 runs · 0 proposals selected")).toBeTruthy();
+    expect(screen.getByText("R-0001")).toBeTruthy();
+
+    // Observed-only scale renders honest status summary instead of hiding behind another scale
+    fireEvent.click(screen.getByRole("button", { name: "50 L" }));
+    expect(screen.getByText(/Scale 50 L: observed only \(4 measured runs/)).toBeTruthy();
+  });
+
+  it("suppresses redundant subpage CycleStepper inside WorkspaceSelectionProvider while keeping overview stepper", () => {
+    const steps = [
+      { key: "harmonize" as const, n: 1 as const, label: "Harmonize", state: "done" as const, detail: "Loaded", href: "/campaigns/cmp_ui/harmonize" },
+      { key: "predict" as const, n: 2 as const, label: "Predict", state: "current" as const, detail: "Now", href: "/campaigns/cmp_ui/predict" },
+      { key: "validate" as const, n: 3 as const, label: "Validate", state: "upcoming" as const, detail: "Next", href: "/campaigns/cmp_ui/validate" },
+    ];
+    const { rerender } = render(<CycleStepper steps={steps} round={1} active="predict" />);
+    expect(screen.getByRole("navigation", { name: "Round 1 cycle" })).toBeTruthy();
+
+    rerender(
+      <WorkspaceSelectionProvider>
+        <CycleStepper steps={steps} round={1} active="predict" />
+      </WorkspaceSelectionProvider>,
+    );
+    expect(screen.queryByRole("navigation", { name: "Round 1 cycle" })).toBeNull();
   });
 });

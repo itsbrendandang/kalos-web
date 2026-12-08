@@ -2025,6 +2025,20 @@ export type OperatingRangesFactor = {
   par_high?: number | null;
 };
 
+export type OperatingRangesByScaleEntry = {
+  scale_L: number | string;
+  status: "computed" | "observed_only" | "not_computed" | string;
+  reason_code?: string;
+  n_measured_runs?: number;
+  measured_mean?: number | null;
+  measured_best?: number | null;
+  meets_threshold_count?: number;
+  par?: { probability?: number; ranges?: OperatingRangesFactor[]; fraction_meeting_rule?: number | null; [key: string]: unknown } | null;
+  nor?: { probability?: number; ranges?: OperatingRangesFactor[]; fraction_meeting_rule?: number | null; [key: string]: unknown } | null;
+  ranges?: OperatingRangesFactor[];
+  [key: string]: unknown;
+};
+
 export type OperatingRanges =
   | {
       campaign_id?: string;
@@ -2041,7 +2055,10 @@ export type OperatingRanges =
       ranges: OperatingRangesFactor[];
       nor?: { ranges?: OperatingRangesFactor[]; fraction_of_design_space_meeting_rule?: number | null; [key: string]: unknown } | null;
       par?: { ranges?: OperatingRangesFactor[]; fraction_of_design_space_meeting_rule?: number | null; [key: string]: unknown } | null;
-      by_scale?: Record<string, { nor?: unknown; par?: unknown; ranges?: OperatingRangesFactor[]; probability_meets_rule?: number | null; [key: string]: unknown }> | null;
+      by_scale?:
+        | OperatingRangesByScaleEntry[]
+        | Record<string, { nor?: unknown; par?: unknown; ranges?: OperatingRangesFactor[]; probability_meets_rule?: number | null; [key: string]: unknown }>
+        | null;
       joint_feasibility?: { joint_method?: string; independence_caveat?: string; [key: string]: unknown } | null;
       joint_method?: string | null;
       box?: Record<string, unknown>;

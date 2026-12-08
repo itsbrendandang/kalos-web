@@ -32,6 +32,7 @@ export type SelectedProposalRow = {
 };
 
 type WorkspaceSelectionContextValue = {
+  inWorkspaceFrame: boolean;
   selectedRunIds: ReadonlySet<string>;
   selectedProposalIndices: ReadonlySet<number>;
   inspectorOpen: boolean;
@@ -54,6 +55,7 @@ const EMPTY_PROPS = new Map<number, SelectedProposalRow>();
 const NOOP = () => {};
 
 const FALLBACK_CONTEXT: WorkspaceSelectionContextValue = {
+  inWorkspaceFrame: false,
   selectedRunIds: EMPTY_SET_RUN,
   selectedProposalIndices: EMPTY_SET_PROP,
   inspectorOpen: false,
@@ -155,6 +157,7 @@ export function WorkspaceSelectionProvider({ children }: { children: ReactNode }
 
   const value = useMemo<WorkspaceSelectionContextValue>(
     () => ({
+      inWorkspaceFrame: true,
       selectedRunIds,
       selectedProposalIndices,
       inspectorOpen,

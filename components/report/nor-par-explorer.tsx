@@ -1,16 +1,51 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { StatusPill } from "@/components/workspace/epistemic-ui";
 import { LinkedPlot, type PlotBox, type PlotPoint } from "@/components/workspace/linked-plot";
+import { useWorkspaceSelection } from "@/components/workspace/selection-context";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { computeOperatingRanges, type OperatingRanges, type OperatingRangesFactor } from "@/lib/api";
+import {
+  computeOperatingRanges,
+  type OperatingRanges,
+  type OperatingRangesByScaleEntry,
+  type OperatingRangesFactor,
+} from "@/lib/api";
 import { EngineError, engineMessage } from "@/lib/engine-error";
-import { formatProb, formatSetting } from "@/lib/num";
+import { formatProb, formatSetting, formatValue } from "@/lib/num";
 import type { DataPackage, OperatingRangesRun } from "@/lib/report-package";
 import { cn } from "@/lib/utils";
+
+type ScaleOption = {
+  key: string;
+  status: string;
+  ranges: OperatingRangesFactor[];
+  fraction: number | null;
+  entry?: OperatingRangesByScaleEntry;
+};
+
+function mergeNorParRanges(
+  parRanges: readonly OperatingRangesFactor[],
+  norRanges?: readonly OperatingRangesFactor[] | null,
+): OperatingRangesFactor[] {
+  const norByFeature = new Map((norRanges ?? []).map((r) => [r.feature, r]));
+  return parRanges.map((r) => {
+    const nr = norByFeature.get(r.feature);
+    return {
+      ...r,
+      nor_low: r.nor_low ?? nr?.low ?? null,
+      nor_high: r.nor_high ?? nr?.high ?? null,
+      par_low: r.par_low ?? r.low,
+      par_high: r.par_high ?? r.high,
+    };
+  });
+}
+
+function scaleLabelOf(raw: number | string): string {
+  return typeof raw === "number" ? `${raw} L` : String(raw);
+}
 
 export function NorParExplorer({
   campaignId,
@@ -23,23 +58,84 @@ export function NorParExplorer({
   last: OperatingRangesRun | null;
   onResult: (run: OperatingRangesRun) => void;
 }) {
+  const { registerRuns } = useWorkspaceSelection();
   const [calibrate, setCalibrate] = useState(false);
   const [selectedScale, setSelectedScale] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    registerRuns(
+      pkg.runs.map((r) => {
+        const recipeClean: Record<string, number | string> = {};
+        for (const [k, v] of Object.entries(r.recipe ?? {})) {
+          if (v != null) recipeClean[k] = v;
+        }
+        return {
+          runId: r.id,
+          recipe: recipeClean,
+          measured: r.measured?.value ?? null,
+          pending: r.status !== "measured",
+          predAtStart: r.predicted?.value ?? null,
+          unit: pkg.objective.unit,
+          hash: pkg.provenance.provenance_sha256 ?? null,
+        };
+      }),
+    );
+  }, [pkg.runs, pkg.objective.unit, pkg.provenance.provenance_sha256, registerRuns]);
+
   const computed: Extract<OperatingRanges, { status: "computed" }> | null =
     last?.status === "answered" && last.outcome.status === "computed" ? last.outcome : null;
 
-  const scaleKeys = useMemo(() => (computed?.by_scale ? Object.keys(computed.by_scale) : []), [computed]);
-  const activeScale = selectedScale && scaleKeys.includes(selectedScale) ? selectedScale : (scaleKeys[0] ?? null);
-
-  const activeRanges: OperatingRangesFactor[] = useMemo(() => {
+  const globalRanges = useMemo<OperatingRangesFactor[]>(() => {
     if (!computed) return [];
-    const sc = activeScale && computed.by_scale?.[activeScale];
-    if (sc && Array.isArray(sc.ranges) && sc.ranges.length > 0) return sc.ranges;
-    return computed.ranges ?? [];
-  }, [computed, activeScale]);
+    const base = computed.par?.ranges && computed.par.ranges.length > 0 ? computed.par.ranges : (computed.ranges ?? []);
+    return mergeNorParRanges(base, computed.nor?.ranges);
+  }, [computed]);
+
+  const scaleOptions = useMemo<ScaleOption[]>(() => {
+    if (!computed?.by_scale) return [];
+    if (Array.isArray(computed.by_scale)) {
+      return computed.by_scale.map((e) => {
+        const key = scaleLabelOf(e.scale_L);
+        const parRanges = Array.isArray(e.par?.ranges) && e.par.ranges.length > 0 ? e.par.ranges : (e.ranges ?? []);
+        const norRanges = Array.isArray(e.nor?.ranges) ? e.nor.ranges : undefined;
+        return {
+          key,
+          status: e.status ?? "computed",
+          ranges: e.status === "computed" ? mergeNorParRanges(parRanges, norRanges) : [],
+          fraction:
+            typeof e.par?.fraction_meeting_rule === "number"
+              ? e.par.fraction_meeting_rule
+              : computed.fraction_of_design_space_meeting_rule ?? null,
+          entry: e,
+        };
+      });
+    }
+    return Object.entries(computed.by_scale).map(([k, v]) => {
+      const parObj = v.par as { ranges?: OperatingRangesFactor[]; fraction_meeting_rule?: number | null } | undefined;
+      const norObj = v.nor as { ranges?: OperatingRangesFactor[] } | undefined;
+      const parRanges = Array.isArray(parObj?.ranges) && parObj.ranges.length > 0 ? parObj.ranges : (v.ranges ?? []);
+      return {
+        key: k,
+        status: "computed",
+        ranges: mergeNorParRanges(parRanges, norObj?.ranges),
+        fraction:
+          typeof v.probability_meets_rule === "number"
+            ? v.probability_meets_rule
+            : typeof parObj?.fraction_meeting_rule === "number"
+              ? parObj.fraction_meeting_rule
+              : computed.fraction_of_design_space_meeting_rule ?? null,
+      };
+    });
+  }, [computed]);
+
+  const activeOption = useMemo(
+    () => (selectedScale ? scaleOptions.find((o) => o.key === selectedScale) ?? null : null),
+    [selectedScale, scaleOptions],
+  );
+  const activeRanges = activeOption ? activeOption.ranges : globalRanges;
+  const activeFraction = activeOption ? activeOption.fraction : (computed?.fraction_of_design_space_meeting_rule ?? null);
 
   const boxes = useMemo<PlotBox[]>(() => {
     if (activeRanges.length < 2) return [];
@@ -118,19 +214,31 @@ export function NorParExplorer({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-label font-medium text-fg">NOR vs PAR explorer</span>
-          {scaleKeys.length > 0 ? (
+          {scaleOptions.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Operating ranges scale">
-              {scaleKeys.map((sk) => (
+              <button
+                type="button"
+                onClick={() => setSelectedScale(null)}
+                className={cn(
+                  "rounded-md border px-2 py-0.5 font-mono text-caption",
+                  activeOption == null ? "border-accent bg-accent-soft text-accent font-medium" : "border-border bg-bg text-fg-muted hover:text-fg",
+                )}
+              >
+                All scales
+              </button>
+              {scaleOptions.map((opt) => (
                 <button
-                  key={sk}
+                  key={opt.key}
                   type="button"
-                  onClick={() => setSelectedScale(sk)}
+                  onClick={() => setSelectedScale(opt.key)}
                   className={cn(
                     "rounded-md border px-2 py-0.5 font-mono text-caption",
-                    activeScale === sk ? "border-accent bg-accent-soft text-accent font-medium" : "border-border bg-bg text-fg-muted hover:text-fg",
+                    activeOption?.key === opt.key
+                      ? "border-accent bg-accent-soft text-accent font-medium"
+                      : "border-border bg-bg text-fg-muted hover:text-fg",
                   )}
                 >
-                  {sk}
+                  {opt.key}
                 </button>
               ))}
             </div>
@@ -159,10 +267,25 @@ export function NorParExplorer({
 
       {error ? <p className="text-caption text-bad">{error}</p> : null}
 
-      {computed && activeRanges.length >= 2 ? (
+      {activeOption && activeOption.status !== "computed" ? (
+        <div className="rounded-lg border border-border bg-bg/50 p-3 text-caption text-fg-muted">
+          {activeOption.status === "observed_only" ? (
+            <p>
+              Scale {activeOption.key}: observed only ({formatValue(activeOption.entry?.n_measured_runs ?? 0, { quantity: "count" }).text} measured runs
+              {activeOption.entry?.measured_mean != null ? ` · mean ${formatValue(activeOption.entry.measured_mean, { unit: pkg.objective.unit }).text}` : ""}
+              {activeOption.entry?.measured_best != null ? ` · best ${formatValue(activeOption.entry.measured_best, { unit: pkg.objective.unit }).text}` : ""}
+              {activeOption.entry?.meets_threshold_count != null ? ` · ${formatValue(activeOption.entry.meets_threshold_count, { quantity: "count" }).text} meeting threshold` : ""}). Scale column is not a modeled feature.
+            </p>
+          ) : (
+            <p>
+              Scale {activeOption.key}: box not computed ({activeOption.entry?.reason_code ?? "insufficient_region"}).
+            </p>
+          )}
+        </div>
+      ) : computed && activeRanges.length >= 2 ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <LinkedPlot
-            title={`Operating space${activeScale ? ` (${activeScale})` : ""}`}
+            title={`Operating space${activeOption ? ` (${activeOption.key})` : ""}`}
             subtitle="Click NOR or PAR box to highlight covered runs in Raw Data Inspector"
             xLabel={activeRanges[0].feature}
             yLabel={activeRanges[1].feature}
@@ -197,7 +320,7 @@ export function NorParExplorer({
                       </td>
                       <td className="py-1.5 text-fg-muted">
                         {r.basis}
-                        {computed.fraction_of_design_space_meeting_rule != null ? ` · ${formatProb(computed.fraction_of_design_space_meeting_rule).text}` : ""}
+                        {activeFraction != null ? ` · ${formatProb(activeFraction).text}` : ""}
                       </td>
                     </tr>
                   );

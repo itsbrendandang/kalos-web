@@ -98,7 +98,7 @@ export function CloneScalePanel({
     const ss = analysis?.strain_summary as
       | {
           target?: string;
-          levels?: { level: string; outcomes?: Record<string, { by_scale?: Record<string, { mean?: number | null; n_runs?: number }> }> }[];
+          levels?: { label?: string; level?: string; outcomes?: Record<string, { by_scale?: Record<string, { mean?: number | null; n_runs?: number }> }> }[];
         }
       | null
       | undefined;
@@ -106,6 +106,8 @@ export function CloneScalePanel({
     const scalesSet = new Set<string>();
     const series: { clone: string; values: Record<string, number> }[] = [];
     for (const lvl of ss.levels) {
+      const cloneName = lvl.label ?? lvl.level;
+      if (!cloneName) continue;
       const outcome = lvl.outcomes?.[ss.target];
       if (!outcome?.by_scale) continue;
       const values: Record<string, number> = {};
@@ -115,7 +117,7 @@ export function CloneScalePanel({
           values[sc] = stats.mean;
         }
       }
-      if (Object.keys(values).length > 0) series.push({ clone: lvl.level, values });
+      if (Object.keys(values).length > 0) series.push({ clone: cloneName, values });
     }
     const scales = [...scalesSet];
     if (scales.length < 2 || series.length < 2) return null;

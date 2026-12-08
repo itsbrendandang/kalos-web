@@ -18,6 +18,19 @@ export function CqaConstraintsBar({
   analysis: PopulatedResult;
   onSaved?: () => void;
 }) {
+  const setupKey = `${analysis.updated ?? ""}:${JSON.stringify(analysis.setup ?? null)}`;
+  return <CqaConstraintsBarInner key={setupKey} campaignId={campaignId} analysis={analysis} onSaved={onSaved} />;
+}
+
+function CqaConstraintsBarInner({
+  campaignId,
+  analysis,
+  onSaved,
+}: {
+  campaignId: string;
+  analysis: PopulatedResult;
+  onSaved?: () => void;
+}) {
   const rawSetup = analysis.setup as (Record<string, unknown> & { cqa_constraints?: CqaConstraintInput[]; cqa_min_prob?: number | null }) | null | undefined;
   const initialCqa = Array.isArray(rawSetup?.cqa_constraints) ? rawSetup.cqa_constraints : [];
   const initialProb = typeof rawSetup?.cqa_min_prob === "number" ? String(rawSetup.cqa_min_prob) : "0.50";

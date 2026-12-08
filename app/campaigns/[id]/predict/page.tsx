@@ -30,6 +30,8 @@ import { BatchNotes } from "@/components/predict/batch-notes";
 import { DriversSection } from "@/components/predict/drivers-section";
 import { StrainSummarySection } from "@/components/predict/strain-summary-section";
 import { BandChoice, SetupRefusal } from "@/components/predict/band-choice";
+import { CqaConstraintsBar } from "@/components/predict/cqa-constraints-bar";
+import { LinkedPredictCharts } from "@/components/predict/linked-predict-charts";
 import { predictHeadline, setupNotes, trustTone, unitHint, type PredictAnalysis } from "@/components/predict/predict-view";
 import { TrustPanel } from "@/components/predict/trust-panel";
 import { Callout } from "@/components/kit/callout";
@@ -282,7 +284,7 @@ function Batch({
   onKeepPrevious: () => void;
   active: ActiveCampaign | null;
 }) {
-  const { startRuns } = useEngineWrites();
+  const { startRuns, refreshAll } = useEngineWrites();
   // Unticked proposals, by the engine's index: empty means every proposal is selected to run.
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
   const [compare, setCompare] = useState<number[]>([]);
@@ -462,6 +464,7 @@ function Batch({
         title="Proposed experiments"
         description={`Model-generated proposals for ${name}, in the order the engine proposed them. Untick any you will not run. Use Compare on ${COMPARE_MIN} to ${COMPARE_MAX} to see them side by side.`}
       >
+        <CqaConstraintsBar campaignId={id} analysis={d} onSaved={() => void refreshAll()} />
         {setup.refused ? <SetupRefusal refusal={setup.refused} id={id} /> : null}
 
         <BatchNotes
@@ -556,6 +559,8 @@ function Batch({
           </span>
         </p>
       </Section>
+
+      <LinkedPredictCharts analysis={d} />
 
       <SliceDisclosure d={d} rows={rows} />
       <SurfaceDisclosure d={d} rows={rows} />

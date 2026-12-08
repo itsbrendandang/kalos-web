@@ -5,6 +5,7 @@ import { CircleDashed, Loader2 } from "lucide-react";
 import { Callout } from "@/components/kit/callout";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { GateOverrideModal } from "@/components/scale/gate-override-modal";
 import { GateDiamond } from "@/components/viz/charts/stage-gate-track";
 import { Num } from "@/components/viz/num";
 import { getGateHistory, recordGateDecision, type ComputedEvidence, type GateDecision, type GateEvidenceRef, type GateRecord, type GateView } from "@/lib/api";
@@ -155,6 +156,29 @@ function EvidencePanel({ evidence: e }: { evidence: ComputedEvidence | null }) {
             ) : null}
           </dl>
           <p className="text-caption text-fg-muted">The engine: {e.note}</p>
+          {e.stage_scope ? (
+            <p className="font-mono text-caption text-fg-muted tabular-nums">
+              Stage scope: [{e.stage_scope.min_L ?? "—"}, {e.stage_scope.max_L ?? "—"}] L
+              {Array.isArray(e.stage_scope.clones) && e.stage_scope.clones.length ? ` · clones: ${e.stage_scope.clones.join(", ")}` : ""}
+              {Array.isArray(e.stage_scope.missing_volume_clones) && e.stage_scope.missing_volume_clones.length
+                ? ` · missing-volume (fail-closed): ${e.stage_scope.missing_volume_clones.join(", ")}`
+                : ""}
+            </p>
+          ) : null}
+          {e.blockers?.length ? (
+            <ul className="flex flex-col gap-1 rounded-lg border border-bad/30 bg-bad-soft/50 p-2.5 text-caption text-bad">
+              {e.blockers.map((b, i) => (
+                <li key={i}>{b.message ?? b.reason ?? b.code ?? "Critical gate blocker"}</li>
+              ))}
+            </ul>
+          ) : null}
+          {e.divergence_flags?.length ? (
+            <ul className="flex flex-col gap-1 rounded-lg border border-warn/30 bg-warn-soft/50 p-2.5 text-caption text-warn">
+              {e.divergence_flags.map((f, i) => (
+                <li key={i}>{f.message ?? f.code ?? "Clone × scale divergence flag"}</li>
+              ))}
+            </ul>
+          ) : null}
         </>
       )}
     </section>
@@ -189,27 +213,42 @@ function DecisionPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<GateRecord | null>(null);
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const [overrideError, setOverrideError] = useState<string | null>(null);
   const problem = noteProblem(note);
   const chosen = evidenceOptions.filter((o) => selected.has(optionKey(o.ref)));
   const tooMany = chosen.length > MAX_EVIDENCE;
   const current = gate?.current ?? null;
   const writable = !readOnly && gate?.in_stage_definitions !== false;
 
-  async function submit() {
+  async function submit(overrideReason?: string) {
     setTouched(true);
     if (!decision || problem || tooMany || busy) return;
     setBusy(true);
     setError(null);
+    setOverrideError(null);
     try {
-      const res = await recordGateDecision(campaignId, gateKey, { decision, note, evidence: chosen.map((o) => o.ref) });
+      const res = await recordGateDecision(campaignId, gateKey, {
+        decision,
+        note,
+        evidence: chosen.map((o) => o.ref),
+        ...(overrideReason ? { override: true, override_reason: overrideReason } : {}),
+      });
       setSaved(res.recorded);
       setDecision(null);
       setNote("");
       setTouched(false);
+      setOverrideOpen(false);
       onRecorded(res.gate, res.recorded);
     } catch (e) {
       const code = e instanceof EngineError ? e.code : null;
-      setError(gateErrorText(code) ?? engineMessage({ code: code ?? "engine_error", error: e instanceof EngineError ? e.detail : null }).message);
+      if (code === "gate_blocked" && decision === "go" && !overrideReason) {
+        setOverrideOpen(true);
+      } else {
+        const msg = gateErrorText(code) ?? engineMessage({ code: code ?? "engine_error", error: e instanceof EngineError ? e.detail : null }).message;
+        if (overrideReason) setOverrideError(msg);
+        else setError(msg);
+      }
     } finally {
       setBusy(false);
     }
@@ -318,6 +357,19 @@ function DecisionPanel({
               Record decision
             </Button>
           </div>
+          <GateOverrideModal
+            open={overrideOpen}
+            gateKey={gateKey}
+            blockers={
+              gate?.computed_evidence?.available && gate.computed_evidence.blockers?.length
+                ? gate.computed_evidence.blockers.map((b) => b.message ?? b.reason ?? b.code ?? "Critical gate blocker")
+                : ["Stage gate blockers require explicit written override."]
+            }
+            busy={busy}
+            error={overrideError}
+            onOpenChange={setOverrideOpen}
+            onConfirm={(overrideReason) => void submit(overrideReason)}
+          />
         </form>
       )}
     </section>

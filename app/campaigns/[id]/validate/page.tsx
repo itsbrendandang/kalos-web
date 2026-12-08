@@ -9,6 +9,7 @@ import { CycleStepper } from "@/components/kit/cycle-stepper";
 import { PageHeader } from "@/components/kit/page-header";
 import { Section } from "@/components/kit/section";
 import { formatTimestamp, shortHash, SourceLine } from "@/components/kit/source-line";
+import { BatchPasteGrid } from "@/components/validate/batch-paste-grid";
 import { LearnSection } from "@/components/validate/learn-section";
 import { RunCatalog } from "@/components/validate/run-catalog";
 import { TrackRecordSection } from "@/components/validate/track-record-section";
@@ -180,6 +181,17 @@ export default function ValidatePage() {
         ) : null}
       </Section>
 
+      {started > 0 ? (
+        <Section
+          id="batch-grid"
+          title="Batch paste & empirical calibration"
+          className="scroll-mt-6"
+          description="Paste lab measurements in bulk, inspect prediction-at-start parity, and check empirical band coverage."
+        >
+          <BatchPasteGrid runs={c.pending} analysis={analysis} unit={unit} readOnly={archived} />
+        </Section>
+      ) : null}
+
       <Section
         id="record"
         title="Record results"
@@ -190,7 +202,9 @@ export default function ValidatePage() {
             : "Results are recorded here once a batch is running."
         }
       >
-        {started > 0 ? <RecordForm campaignId={id} runs={c.pending} analysis={analysis} best={c.best} target={c.target} unit={unit} readOnly={archived} onSavingChange={setSaving} /> : null}
+        {started > 0 ? (
+          <RecordForm campaignId={id} runs={c.pending} analysis={analysis} best={c.best} target={c.target} unit={unit} readOnly={archived} onSavingChange={setSaving} />
+        ) : null}
       </Section>
 
       <RunCatalog runs={c.pending} target={c.target} unit={unit} />

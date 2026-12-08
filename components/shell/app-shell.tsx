@@ -88,7 +88,7 @@ function Frame({ pathname, assistant, children }: { pathname: string; assistant:
           <SidebarContent pathname={pathname} />
         </aside>
         <main id={MAIN_ID} tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible">
-          <div className="mx-auto w-full max-w-[1120px] px-4 py-6 md:px-8 md:py-8 print:max-w-none print:p-0">
+          <div className="mx-auto w-full max-w-[1320px] px-4 py-6 md:px-8 md:py-8 print:max-w-none print:p-0">
             <CampaignGate><ScienceGuide pathname={pathname} />{children}</CampaignGate>
           </div>
         </main>

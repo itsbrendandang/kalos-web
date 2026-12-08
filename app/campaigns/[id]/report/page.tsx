@@ -6,8 +6,11 @@ import { Callout } from "@/components/kit/callout";
 import { PageHeader } from "@/components/kit/page-header";
 import { Section } from "@/components/kit/section";
 import { SourceLine, formatTimestamp, shortHash } from "@/components/kit/source-line";
+import { AuditVerifyPanel } from "@/components/report/audit-verify-panel";
+import { CmcDossierPanel } from "@/components/report/cmc-dossier-panel";
 import { Downloads } from "@/components/report/downloads";
 import { HistorySectionView } from "@/components/report/history";
+import { NorParExplorer } from "@/components/report/nor-par-explorer";
 import { OperatingRangesSection } from "@/components/report/operating-ranges";
 import { RawDataSection } from "@/components/report/raw-data";
 import { asExtra, readFullHistory, readRowsExtra, useGates, useResultHistory, useRowsExport, useSetup } from "@/components/report/report-data";
@@ -150,7 +153,10 @@ function Report({ detail, analysis }: { detail: CampaignDetail; analysis: Popula
       ) : null}
 
       <Section id="downloads" title="Downloads" className="print:hidden">
-        <Downloads pkg={pkg} build={build} buildFull={buildFull} campaignName={meta.name} generatedAt={shownAt} />
+        <div className="flex flex-col gap-6">
+          <Downloads pkg={pkg} build={build} buildFull={buildFull} campaignName={meta.name} generatedAt={shownAt} />
+          <CmcDossierPanel campaignId={meta.id} />
+        </div>
       </Section>
 
       <ObjectiveSection pkg={pkg} />
@@ -186,6 +192,8 @@ function Report({ detail, analysis }: { detail: CampaignDetail; analysis: Popula
         onResult={setRanges}
       />
 
+      <NorParExplorer campaignId={meta.id} pkg={pkg} last={ranges} onResult={setRanges} />
+
       <div className="grid gap-10 md:grid-cols-2 print:grid-cols-1">
         <Section id="contents" title="What is in this package">
           <PackageContents pkg={pkg} />
@@ -196,7 +204,10 @@ function Report({ detail, analysis }: { detail: CampaignDetail; analysis: Popula
       </div>
 
       <Section id="provenance" title="Provenance" description="Full values, so this report can be matched to the engine run that produced it.">
-        <ProvenanceBlock pkg={pkg} />
+        <div className="flex flex-col gap-6">
+          <ProvenanceBlock pkg={pkg} />
+          <AuditVerifyPanel campaignId={meta.id} pkg={pkg} />
+        </div>
       </Section>
     </Page>
   );

@@ -16,6 +16,7 @@ export function CmcDossierPanel({ campaignId }: { campaignId: string }) {
   const [bundleId, setBundleId] = useState<string | null>(null);
   const [digest, setDigest] = useState<string | null>(null);
   const [manifestFiles, setManifestFiles] = useState<string[]>([]);
+  const [auditValid, setAuditValid] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function freezePackage() {
@@ -23,14 +24,32 @@ export function CmcDossierPanel({ campaignId }: { campaignId: string }) {
     setError(null);
     try {
       const res = await exportCmcPackage(campaignId, { calibrate_uncertainty: calibrate });
-      setDigest(res.contentSha256);
       if (res.kind === "json") {
         const d = res.data;
         const bid = typeof d.bundle_id === "string" ? d.bundle_id : typeof d.id === "string" ? d.id : null;
         setBundleId(bid);
-        const files = Array.isArray(d.files) ? d.files.map(String) : Array.isArray(d.sections) ? d.sections.map(String) : [];
+        const bodySha =
+          typeof d.sha256 === "string"
+            ? d.sha256
+            : typeof d.dossier_sha256 === "string"
+              ? d.dossier_sha256
+              : res.contentSha256;
+        setDigest(bodySha);
+        const manifest = d.manifest as { file_digests?: Record<string, unknown> } | undefined;
+        const files =
+          manifest?.file_digests && typeof manifest.file_digests === "object"
+            ? Object.keys(manifest.file_digests)
+            : Array.isArray(d.files)
+              ? d.files.map(String)
+              : Array.isArray(d.sections)
+                ? d.sections.map(String)
+                : [];
         setManifestFiles(files);
+        const audit = d.audit_verification as { valid?: unknown } | undefined;
+        setAuditValid(typeof audit?.valid === "boolean" ? audit.valid : null);
       } else {
+        setDigest(res.contentSha256);
+        setAuditValid(null);
         setBundleId(res.filename ?? "cmc-bundle");
       }
     } catch (e) {
@@ -72,7 +91,14 @@ export function CmcDossierPanel({ campaignId }: { campaignId: string }) {
           <Lock className="size-4 text-accent" aria-hidden />
           <span className="text-label font-medium text-fg">Stage-6 ICH Q8 / Q9 / Q11 CMC Dossier</span>
         </div>
-        {bundleId ? <StatusPill tone="good">Immutable bundle · {bundleId}</StatusPill> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {bundleId ? <StatusPill tone="good">Immutable bundle · {bundleId}</StatusPill> : null}
+          {auditValid != null ? (
+            <StatusPill tone={auditValid ? "good" : "bad"}>
+              {auditValid ? "Audit chain verified" : "Audit chain broken"}
+            </StatusPill>
+          ) : null}
+        </div>
       </div>
 
       <p className="text-caption text-fg-muted">
@@ -101,7 +127,7 @@ export function CmcDossierPanel({ campaignId }: { campaignId: string }) {
         ) : null}
       </div>
 
-      {digest ? <p className="font-mono text-caption text-fg-muted">x-kalos-content-sha256: {digest}</p> : null}
+      {digest ? <p className="font-mono text-caption text-fg-muted">sha256: {digest}</p> : null}
       {manifestFiles.length > 0 ? (
         <p className="font-mono text-caption text-fg-muted">Sections: {manifestFiles.join(" · ")}</p>
       ) : null}

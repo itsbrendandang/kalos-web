@@ -159,6 +159,8 @@ export type UploadTracker = {
   pollTrouble: boolean;
   /** Submit an upload job and resolve when it ends. Throws CampaignHasRunsError / EngineError like lib/api. */
   submit: (file: File, opts?: UploadOptions) => Promise<UploadOutcome>;
+  /** Adopt an already-submitted background job (e.g. async harmonize) into the live poller. */
+  adoptJob: (job: Job) => void;
   cancel: () => Promise<void>;
   dismiss: () => void;
 };
@@ -357,13 +359,20 @@ export function EngineDataProvider({ campaignId, children }: { campaignId: strin
     },
     [campaignId],
   );
+  const adoptJob = useCallback((next: Job) => {
+    setPollTrouble(false);
+    setJob(next);
+  }, []);
   const cancel = useCallback(async () => {
     if (!job || !isJobActive(job)) return;
     const j = await api.cancelJob(job.id);
     setJob(j);
   }, [job]);
   const dismiss = useCallback(() => setJob((j) => (j && isJobActive(j) ? j : null)), []);
-  const upload: UploadTracker = useMemo(() => ({ job, pollTrouble, submit, cancel, dismiss }), [job, pollTrouble, submit, cancel, dismiss]);
+  const upload: UploadTracker = useMemo(
+    () => ({ job, pollTrouble, submit, adoptJob, cancel, dismiss }),
+    [job, pollTrouble, submit, adoptJob, cancel, dismiss],
+  );
 
   // --- Re-analysis job (engine stages and progress; tracked here so it survives navigation) ---
   const [rePollTrouble, setRePollTrouble] = useState(false);
@@ -495,6 +504,11 @@ export function useCampaign(): EngineResource<Campaign> {
 /** The upload job for this campaign: progress from the engine, cancel, and the outcome. */
 export function useUploadJob(): UploadTracker {
   return useEngineData().upload;
+}
+
+/** Optional upload tracker for widgets that may also render outside EngineDataProvider in isolated tests. */
+export function useOptionalUploadJob(): UploadTracker | null {
+  return useContext(EngineContext)?.upload ?? null;
 }
 
 /** Whether a re-analysis is running for this campaign (it survives page navigation). */

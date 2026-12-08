@@ -6,12 +6,17 @@ import { RefusalCard, StatusPill } from "@/components/workspace/epistemic-ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { useOptionalUploadJob } from "@/hooks/use-engine";
 import {
   applyHarmonize,
   draftHarmonize,
+  getSetup,
   harmonizeIntoCampaign,
+  putSetup,
   type HarmonizeApplyResult,
   type HarmonizeDraftResult,
+  type Job,
+  type SetupDoc,
 } from "@/lib/api";
 import { EngineError, engineMessage } from "@/lib/engine-error";
 import { formatValue } from "@/lib/num";
@@ -19,6 +24,25 @@ import { cn } from "@/lib/utils";
 
 type FeedMode = "unset" | "cumulative" | "bolus";
 type AggMode = "latest" | "final" | "mean" | "max" | "min" | "auc";
+const AGG_MODES: readonly AggMode[] = ["latest", "final", "mean", "max", "min", "auc"];
+
+type DraftCol = {
+  raw_name?: unknown;
+  semantic_role?: unknown;
+  signal_kind?: unknown;
+  feed_mode?: unknown;
+  timepoint_value?: unknown;
+};
+
+type DraftTable = {
+  table_id?: unknown;
+  kind?: unknown;
+  join_key?: unknown;
+  time_column?: unknown;
+  assay_aggregation?: unknown;
+  unpivot_timepoints?: unknown;
+  columns?: DraftCol[];
+};
 
 const INSTRUMENT_BADGES: { re: RegExp; label: string }[] = [
   { re: /ambr/i, label: "Ambr 15 / 250" },
@@ -48,13 +72,14 @@ export function MultiFileHarmonize({
   disabled?: boolean;
   onCompleted?: () => void;
 }) {
+  const uploadJob = useOptionalUploadJob();
   const [files, setFiles] = useState<File[]>([]);
   const [draft, setDraft] = useState<HarmonizeDraftResult | null>(null);
   const [preview, setPreview] = useState<HarmonizeApplyResult | null>(null);
   const [feedMode, setFeedMode] = useState<FeedMode>("unset");
   const [aggMode, setAggMode] = useState<AggMode>("latest");
   const [joinKey, setJoinKey] = useState<string>("run_id");
-  const [unpivot, setUnpivot] = useState(true);
+  const [unpivot, setUnpivot] = useState(false);
   const [lodInput, setLodInput] = useState("");
   const [anonymize, setAnonymize] = useState(false);
   const [replace, setReplace] = useState(false);
@@ -64,13 +89,42 @@ export function MultiFileHarmonize({
   const [notice, setNotice] = useState<string | null>(null);
 
   const buildEffectiveSpec = (): Record<string, unknown> => {
-    const base = draft?.spec ? structuredClone(draft.spec) : {};
-    if (joinKey.trim()) base.join_key = joinKey.trim();
-    base.assay_aggregation = aggMode;
-    if (feedMode !== "unset") base.feed_mode = feedMode;
-    base.unpivot_timepoints = unpivot;
-    const lodNum = Number(lodInput);
-    if (lodInput.trim() && Number.isFinite(lodNum)) base.lod = lodNum;
+    const base = draft?.spec ? (structuredClone(draft.spec) as Record<string, unknown>) : {};
+    const keyTrim = joinKey.trim();
+    if (!Array.isArray(base.tables)) return base;
+
+    base.tables = (base.tables as DraftTable[]).map((t) => {
+      const nextTable: DraftTable = { ...t };
+      const cols = Array.isArray(t.columns) ? t.columns : [];
+      const colNames = new Set(cols.map((c) => (typeof c.raw_name === "string" ? c.raw_name : "")).filter(Boolean));
+
+      // `join_key` is per-table on TableSpec; only override when that table actually has the column.
+      if (keyTrim && colNames.has(keyTrim)) {
+        nextTable.join_key = keyTrim;
+      }
+
+      // `assay_aggregation` is valid on `assay_endpoints` tables only (`auc` also requires `time_column`).
+      if (nextTable.kind === "assay_endpoints") {
+        if (aggMode !== "auc" || (typeof nextTable.time_column === "string" && colNames.has(nextTable.time_column))) {
+          nextTable.assay_aggregation = aggMode;
+        }
+      }
+
+      // `unpivot_timepoints` is valid only on `timeseries` tables with wide `timepoint_value` + `signal_kind` columns.
+      if (nextTable.kind === "timeseries") {
+        const supportsUnpivot = cols.some((c) => c.timepoint_value != null && c.signal_kind != null);
+        if (!unpivot) nextTable.unpivot_timepoints = false;
+        else if (supportsUnpivot) nextTable.unpivot_timepoints = true;
+      }
+
+      // `feed_mode` lives on `HarmonizeColumnSpec` (for feed signal columns).
+      if (feedMode !== "unset" && cols.length > 0) {
+        nextTable.columns = cols.map((c) =>
+          c.signal_kind === "feed" || c.feed_mode != null ? { ...c, feed_mode: feedMode } : c,
+        );
+      }
+      return nextTable;
+    });
     return base;
   };
 
@@ -85,9 +139,27 @@ export function MultiFileHarmonize({
     try {
       const res = await draftHarmonize(nextFiles, "auto");
       setDraft(res);
-      const spec = res.spec ?? {};
-      if (typeof spec.join_key === "string" && spec.join_key) setJoinKey(spec.join_key);
-      if (spec.feed_mode === "cumulative" || spec.feed_mode === "bolus") setFeedMode(spec.feed_mode);
+      const spec = (res.spec ?? {}) as Record<string, unknown>;
+      const tables = Array.isArray(spec.tables) ? (spec.tables as DraftTable[]) : [];
+      const firstJoin = tables.find((t) => typeof t.join_key === "string" && t.join_key)?.join_key;
+      if (typeof firstJoin === "string" && firstJoin) setJoinKey(firstJoin);
+      else if (typeof spec.join_key === "string" && spec.join_key) setJoinKey(spec.join_key);
+
+      const assayTbl = tables.find((t) => t.kind === "assay_endpoints");
+      if (typeof assayTbl?.assay_aggregation === "string" && AGG_MODES.includes(assayTbl.assay_aggregation as AggMode)) {
+        setAggMode(assayTbl.assay_aggregation as AggMode);
+      }
+
+      setUnpivot(tables.some((t) => t.kind === "timeseries" && t.unpivot_timepoints === true));
+
+      const feedCol = tables
+        .flatMap((t) => (Array.isArray(t.columns) ? t.columns : []))
+        .find((c) => c.signal_kind === "feed" || c.feed_mode === "cumulative" || c.feed_mode === "bolus");
+      if (feedCol?.feed_mode === "cumulative" || feedCol?.feed_mode === "bolus") {
+        setFeedMode(feedCol.feed_mode);
+      } else {
+        setFeedMode("unset");
+      }
     } catch (e) {
       const code = e instanceof EngineError ? e.code : "engine_error";
       setRefusal({
@@ -122,17 +194,43 @@ export function MultiFileHarmonize({
 
   async function submitHarmonize() {
     if (files.length === 0) return;
+    const lodTrim = lodInput.trim();
+    const lodNum = lodTrim ? Number(lodTrim) : null;
+    if (lodTrim && (lodNum == null || !Number.isFinite(lodNum))) {
+      setRefusal({
+        code: "invalid_lod",
+        reason: "Explicit setup.lod must be a finite numeric detection limit.",
+        fix: "Enter a finite number (for example 0.05) or leave blank.",
+      });
+      return;
+    }
+
     setBusy("run");
     setRefusal(null);
     setNotice(null);
     try {
+      if (lodNum != null) {
+        let baseSetup: SetupDoc = { goal: "maximize", bounds: {}, linear_constraints: [], target_unit: null };
+        try {
+          const cur = await getSetup(campaignId);
+          baseSetup = cur.setup;
+        } catch {
+          // Use default setup doc when campaign has no saved setup yet.
+        }
+        await putSetup(campaignId, { ...baseSetup, lod: lodNum });
+      }
       const res = await harmonizeIntoCampaign(campaignId, files, buildEffectiveSpec(), {
         target,
         anonymize,
         replace,
         asyncJob,
       });
-      const jobId = typeof res.job_id === "string" ? res.job_id : typeof (res.job as { id?: unknown } | undefined)?.id === "string" ? (res.job as { id: string }).id : null;
+      const jobObj =
+        res.job && typeof res.job === "object" && typeof (res.job as { id?: unknown }).id === "string"
+          ? (res.job as Job)
+          : null;
+      if (jobObj) uploadJob?.adoptJob(jobObj);
+      const jobId = typeof res.job_id === "string" ? res.job_id : jobObj?.id ?? null;
       setNotice(
         jobId
           ? `Queued harmonize job ${jobId}. Track progress in the command bar above.`
@@ -144,7 +242,7 @@ export function MultiFileHarmonize({
       setRefusal({
         code,
         reason: engineMessage({ code, error: e instanceof EngineError ? e.detail : null }).message,
-        fix: e instanceof EngineError ? (e.fix ?? (code === "ambiguous_feed_mode" ? "Choose Cumulative or Bolus under feed_mode and retry." : undefined)) : undefined,
+        fix: e instanceof EngineError ? (e.fix ?? (code === "ambiguous_feed_mode" ? "Choose cumulative or bolus under feed_mode and retry." : undefined)) : undefined,
       });
     } finally {
       setBusy(null);

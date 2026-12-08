@@ -117,31 +117,60 @@ describe("Kalos workspace shell & linked brushing", () => {
 });
 
 describe("MultiFileHarmonize", () => {
-  it("drafts spec, shows RefusalCard on 400 ambiguous_feed_mode, and submits async harmonize with explicit feed_mode", async () => {
+  it("drafts spec, shows RefusalCard on 400 ambiguous_feed_mode, and submits async harmonize with column-scoped feed_mode + setup.lod", async () => {
     const calls: string[] = [];
+    let submittedSpec: Record<string, unknown> | null = null;
+    let setupLodSaved: number | null = null;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         calls.push(url);
         if (url.endsWith("/api/harmonize/draft")) {
           return json({
-            spec: { join_key: "run_id", tables: [{ table_id: "ambr250_mAb07_round3.csv", instrument: "Ambr 250" }] },
+            spec: {
+              schema_version: "kalos-harmonize/1",
+              tables: [
+                {
+                  table_id: "ambr250_mAb07_round3.csv",
+                  kind: "timeseries",
+                  join_key: "run_id",
+                  time_column: "day",
+                  time_unit: "d",
+                  unpivot_timepoints: false,
+                  columns: [
+                    { raw_name: "run_id", canonical_name: "run_id", semantic_role: "run_id" },
+                    { raw_name: "day", canonical_name: "day", semantic_role: "time" },
+                    { raw_name: "Feed_mL", canonical_name: "feed_ml", semantic_role: "cpp", signal_kind: "feed", feed_mode: "auto" },
+                  ],
+                },
+              ],
+            },
             spec_sha256: "abc",
             source_hashes: { "ambr250_mAb07_round3.csv": "deadbeef123456" },
-            tables: [{ table_id: "ambr250_mAb07_round3.csv", n_rows: 4, columns: ["run_id", "Feed_mL"] }],
+            tables: [{ table_id: "ambr250_mAb07_round3.csv", n_rows: 4, columns: ["run_id", "day", "Feed_mL"] }],
             warnings: [],
-            created_by: "deterministic",
+            created_by: "offline",
             model: null,
             provider_path: "offline",
             provider_attempts: [],
           });
         }
+        if (url.endsWith(`/api/campaigns/${ID}/setup`) && init?.method === "PUT") {
+          setupLodSaved = (JSON.parse(String(init.body)) as { lod?: number }).lod ?? null;
+          return json({ setup: { goal: "maximize", bounds: {}, linear_constraints: [], target_unit: null, lod: setupLodSaved } });
+        }
+        if (url.endsWith(`/api/campaigns/${ID}/setup`)) {
+          return json({ setup: { goal: "maximize", bounds: {}, linear_constraints: [], target_unit: null } });
+        }
         if (url.includes(`/api/campaigns/${ID}/harmonize`) && calls.filter((c) => c.includes("/harmonize?async_job=true")).length === 1) {
           return json({ code: "ambiguous_feed_mode", error: "Feed_mL is monotonic with no cumulative/bolus hint" }, 400);
         }
         if (url.includes(`/api/campaigns/${ID}/harmonize`)) {
-          return json({ job_id: "job_harm_1" });
+          const fd = init?.body as FormData | undefined;
+          const rawSpec = fd?.get("spec_json");
+          if (typeof rawSpec === "string") submittedSpec = JSON.parse(rawSpec) as Record<string, unknown>;
+          return json({ job: { id: "job_harm_1", kind: "harmonize", state: "queued" } }, 202);
         }
         return json({});
       }),
@@ -149,16 +178,25 @@ describe("MultiFileHarmonize", () => {
 
     render(<MultiFileHarmonize campaignId={ID} target="titer_g_L" />);
     const input = screen.getByLabelText("Choose multi-file instrument packet") as HTMLInputElement;
-    const f = new File(["run_id,Feed_mL\nR1,5\nR2,10\n"], "ambr250_mAb07_round3.csv", { type: "text/csv" });
+    const f = new File(["run_id,day,Feed_mL\nR1,1,5\nR2,2,10\n"], "ambr250_mAb07_round3.csv", { type: "text/csv" });
     fireEvent.change(input, { target: { files: [f] } });
 
     expect(await screen.findByText("Ambr 15 / 250")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Harmonize into campaign" }));
     expect(await screen.findByText("ambiguous_feed_mode")).toBeTruthy();
 
+    fireEvent.change(screen.getByLabelText("Explicit setup.lod (optional numeric)"), { target: { value: "0.05" } });
     fireEvent.click(screen.getByRole("button", { name: "cumulative" }));
     fireEvent.click(screen.getByRole("button", { name: "Harmonize into campaign" }));
     expect(await screen.findByText(/Queued harmonize job job_harm_1/)).toBeTruthy();
+
+    expect(setupLodSaved).toBe(0.05);
+    const spec = submittedSpec as Record<string, unknown> | null;
+    expect(spec?.feed_mode).toBeUndefined();
+    expect(spec?.lod).toBeUndefined();
+    const tbls = (spec?.tables ?? []) as { kind: string; assay_aggregation?: unknown; columns: { raw_name: string; feed_mode?: unknown }[] }[];
+    expect(tbls[0]?.assay_aggregation).toBeUndefined();
+    expect(tbls[0]?.columns.find((c) => c.raw_name === "Feed_mL")?.feed_mode).toBe("cumulative");
   });
 });
 
@@ -322,7 +360,13 @@ describe("Report Stage-6 CMC, Audit verification & NOR/PAR explorer", () => {
           return json({ valid: true, checked_rows: 12, head_hash: "deadbeef99" });
         }
         if (url.endsWith("/export/cmc-package")) {
-          return json({ bundle_id: "cmc_b1", files: ["manifest.json", "operating_ranges.json"] }, 200, { "x-kalos-content-sha256": "a".repeat(64) });
+          return json({
+            bundle_id: "cmc_b1",
+            sha256: "b".repeat(64),
+            dossier_sha256: "c".repeat(64),
+            manifest: { file_digests: { "dossier.json": "1".repeat(64), "audit_verification.json": "2".repeat(64) } },
+            audit_verification: { valid: true },
+          });
         }
         if (url.includes("/export/cmc-package/cmc_b1")) {
           return json({ bundle_id: "cmc_b1" });
@@ -368,6 +412,9 @@ describe("Report Stage-6 CMC, Audit verification & NOR/PAR explorer", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Freeze Stage-6 CMC dossier" }));
     expect(await screen.findByText(/Immutable bundle · cmc_b1/)).toBeTruthy();
+    expect(screen.getByText("Audit chain verified")).toBeTruthy();
+    expect(screen.getByText(new RegExp(`sha256: ${"b".repeat(64)}`))).toBeTruthy();
+    expect(screen.getByText(/dossier\.json · audit_verification\.json/)).toBeTruthy();
     expect(screen.getByText(/product_of_independent_marginals/)).toBeTruthy();
     expect(calls.some((c) => c.includes("/export/cmc-package"))).toBe(true);
   });

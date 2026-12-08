@@ -24,6 +24,17 @@ import { formatValue } from "@/lib/num";
 
 const CLONE_STATUSES: CloneStatus[] = ["lead", "backup", "candidate", "retired"];
 
+function volumeLitersOf(label: string): number {
+  const m = /([-+]?\d+(?:\.\d+)?)\s*(uL|µL|mL|L)\b/i.exec(label);
+  if (!m) return Number.POSITIVE_INFINITY;
+  const val = Number(m[1]);
+  if (!Number.isFinite(val)) return Number.POSITIVE_INFINITY;
+  const unit = m[2].toLowerCase();
+  if (unit === "ul" || unit === "µl") return val * 1e-6;
+  if (unit === "ml") return val * 1e-3;
+  return val;
+}
+
 export function CloneScalePanel({
   campaignId,
   analysis,
@@ -119,15 +130,19 @@ export function CloneScalePanel({
       }
       if (Object.keys(values).length > 0) series.push({ clone: cloneName, values });
     }
-    const scales = [...scalesSet];
+    const scales = [...scalesSet].sort((a, b) => {
+      const diff = volumeLitersOf(a) - volumeLitersOf(b);
+      return Number.isFinite(diff) && diff !== 0 ? diff : a.localeCompare(b);
+    });
     if (scales.length < 2 || series.length < 2) return null;
     // Detect rank reversal of top clone between first and last scale where at least 2 clones exist.
     const firstScale = scales[0];
     const lastScale = scales[scales.length - 1];
+    const minimize = analysis?.goal === "minimize";
     const topAt = (sc: string) =>
       [...series]
         .filter((s) => s.values[sc] != null)
-        .sort((a, b) => b.values[sc] - a.values[sc])[0]?.clone ?? null;
+        .sort((a, b) => (minimize ? a.values[sc] - b.values[sc] : b.values[sc] - a.values[sc]))[0]?.clone ?? null;
     const topFirst = topAt(firstScale);
     const topLast = topAt(lastScale);
     const reversed = Boolean(topFirst && topLast && topFirst !== topLast);
@@ -154,7 +169,20 @@ export function CloneScalePanel({
     setStatusBusy(label);
     setError(null);
     try {
-      await putClone(campaignId, label, { status });
+      const existing = clones.find((c) => c.label === label)?.fields ?? {};
+      const strField = (k: string) => (typeof existing[k] === "string" ? existing[k] : null);
+      const passageRaw = existing.passage_at_banking;
+      const passage = typeof passageRaw === "string" || typeof passageRaw === "number" ? passageRaw : null;
+      await putClone(campaignId, label, {
+        status,
+        host: strField("host"),
+        parent_cell_bank: strField("parent_cell_bank"),
+        construct_id: strField("construct_id"),
+        phenotype_label: strField("phenotype_label"),
+        product: strField("product"),
+        passage_at_banking: passage,
+        note: strField("note"),
+      });
       await loadClones();
     } catch (e) {
       const code = e instanceof EngineError ? e.code : "engine_error";
@@ -171,17 +199,26 @@ export function CloneScalePanel({
       setError("Enter a finite numeric titer value.");
       return;
     }
-    const ageNum = titerAge.trim() ? Number(titerAge) : null;
+    const trimmedAge = titerAge.trim();
+    const ageNum = trimmedAge ? Number(trimmedAge) : null;
+    if (trimmedAge && (ageNum == null || !Number.isFinite(ageNum))) {
+      setError("Passage / PDL age must be numeric.");
+      return;
+    }
     setLogBusy(true);
     setError(null);
     try {
+      if (!clones.some((c) => c.label === selectedLabel)) {
+        await putClone(campaignId, selectedLabel, { status: "candidate" });
+        await loadClones();
+      }
       await appendCloneTiter(campaignId, selectedLabel, {
         basis: titerBasis,
         value: val,
         unit: titerUnit,
         scale_label: titerScale.trim() || null,
-        age_kind: ageNum != null && Number.isFinite(ageNum) ? ageKind : null,
-        age_value: ageNum != null && Number.isFinite(ageNum) ? ageNum : null,
+        age_kind: ageNum != null ? ageKind : null,
+        age_value: ageNum,
       });
       setTiterValue("");
       setTiterAge("");

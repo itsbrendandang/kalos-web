@@ -188,7 +188,7 @@ export default function CampaignScaleUpPage() {
 
       <Section
         id="clones-and-drift"
-        title="Clones &amp; passage drift"
+        title="Clones & passage drift"
         description="Clone registry, cross-scale rank reversals, and passage/PDL drift strictly faceted by vessel scale."
       >
         <CloneScalePanel campaignId={id} analysis={latest.data?.has_data ? latest.data : null} readOnly={archived} />

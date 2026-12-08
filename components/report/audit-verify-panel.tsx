@@ -11,18 +11,26 @@ import type { DataPackage } from "@/lib/report-package";
 export function AuditVerifyPanel({
   campaignId,
   pkg,
+  harmonize,
 }: {
   campaignId: string;
   pkg: DataPackage;
+  harmonize?: Record<string, unknown> | null;
 }) {
   const [audit, setAudit] = useState<AuditVerifyResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const a = pkg as unknown as Record<string, unknown>;
-  const rawHarmonize = (a.provenance as Record<string, unknown> | undefined) ?? {};
-  const verifiedHashes = (rawHarmonize.packet_source_hashes as Record<string, string> | undefined) ?? null;
-  const callerSupplied = (rawHarmonize.caller_supplied_source_hashes as Record<string, string> | undefined) ?? null;
+  const rawProv = (a.provenance as Record<string, unknown> | undefined) ?? {};
+  const verifiedHashes =
+    (harmonize?.source_hashes as Record<string, string> | undefined) ??
+    (rawProv.packet_source_hashes as Record<string, string> | undefined) ??
+    null;
+  const callerSupplied =
+    (harmonize?.caller_supplied_source_hashes as Record<string, string> | undefined) ??
+    (rawProv.caller_supplied_source_hashes as Record<string, string> | undefined) ??
+    null;
 
   async function checkChain() {
     setBusy(true);

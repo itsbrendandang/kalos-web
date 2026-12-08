@@ -64,7 +64,7 @@ export function CampaignCommandBar() {
     return () => {
       cancelled = true;
     };
-  }, [id, latest.data]);
+  }, [id, latest.data, detail.data]);
 
   const analysis = latest.data?.has_data ? latest.data : null;
   const verdictState = analysis ? reliabilityVerdict(analysis).state : "not-judged";
@@ -89,7 +89,16 @@ export function CampaignCommandBar() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill tone={verdictTone}>
-            Model trust: {verdictState === "reliable" ? "reliable" : verdictState === "not-yet" ? "caution" : verdictState === "insufficient" ? "insufficient" : "not judged"}
+            Model trust:{" "}
+            {!analysis
+              ? "no model yet"
+              : verdictState === "reliable"
+                ? "reliable"
+                : verdictState === "not-yet"
+                  ? "caution"
+                  : verdictState === "insufficient"
+                    ? "insufficient"
+                    : "not judged"}
             {rhoText ? ` · ${rhoText}` : ""}
             {iccText ? ` · ${iccText}` : ""}
           </StatusPill>
@@ -140,7 +149,7 @@ export function CampaignCommandBar() {
             return (
               <Link
                 key={st.key}
-                href={campaignHref(id, "scale-up")}
+                href={`${campaignHref(id, "scale-up")}#stage-gates`}
                 className={cn(
                   "flex flex-col gap-1 rounded-lg border px-2.5 py-2 text-left transition-colors hover:bg-subtle",
                   isCurrent ? "border-accent bg-surface ring-1 ring-accent/30" : "border-border bg-surface/70",

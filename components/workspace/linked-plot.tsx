@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWorkspaceSelection } from "@/components/workspace/selection-context";
 import { formatValue } from "@/lib/num";
 import { cn } from "@/lib/utils";
@@ -90,16 +90,16 @@ export function LinkedPlot({
   const [hover, setHover] = useState<PlotPoint | null>(null);
   const [brush, setBrush] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
 
+  const safePoints = useMemo(() => points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)), [points]);
+
   const bounds = useMemo(() => {
     const xs: number[] = [];
     const ys: number[] = [];
-    for (const p of points) {
-      if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
-        xs.push(p.x);
-        ys.push(p.y);
-        if (p.lo != null && Number.isFinite(p.lo)) ys.push(p.lo);
-        if (p.hi != null && Number.isFinite(p.hi)) ys.push(p.hi);
-      }
+    for (const p of safePoints) {
+      xs.push(p.x);
+      ys.push(p.y);
+      if (p.lo != null && Number.isFinite(p.lo)) ys.push(p.lo);
+      if (p.hi != null && Number.isFinite(p.hi)) ys.push(p.hi);
     }
     for (const b of bands) {
       for (let i = 0; i < b.x.length; i++) {
@@ -139,12 +139,49 @@ export function LinkedPlot({
       yLo: minY - dy * 0.08,
       yHi: maxY + dy * 0.08,
     };
-  }, [points, bands, lines, boxes, thresholds, diagonal]);
+  }, [safePoints, bands, lines, boxes, thresholds, diagonal]);
 
   const iw = W - PAD.left - PAD.right;
   const ih = H - PAD.top - PAD.bottom;
-  const sx = (x: number) => PAD.left + ((x - bounds.xLo) / (bounds.xHi - bounds.xLo || 1)) * iw;
-  const sy = (y: number) => PAD.top + (1 - (y - bounds.yLo) / (bounds.yHi - bounds.yLo || 1)) * ih;
+  const sx = useCallback((x: number) => PAD.left + ((x - bounds.xLo) / (bounds.xHi - bounds.xLo || 1)) * iw, [bounds.xHi, bounds.xLo, iw]);
+  const sy = useCallback((y: number) => PAD.top + (1 - (y - bounds.yLo) / (bounds.yHi - bounds.yLo || 1)) * ih, [bounds.yHi, bounds.yLo, ih]);
+
+  const commitBrush = useCallback(
+    (b: { x0: number; y0: number; x1: number; y1: number }, additive: boolean) => {
+      const dx = Math.abs(b.x1 - b.x0);
+      const dy = Math.abs(b.y1 - b.y0);
+      if (dx >= 6 || dy >= 6) {
+        const loX = Math.min(b.x0, b.x1);
+        const hiX = Math.max(b.x0, b.x1);
+        const loY = Math.min(b.y0, b.y1);
+        const hiY = Math.max(b.y0, b.y1);
+        const hitRuns = safePoints
+          .filter((pt) => pt.kind === "run")
+          .filter((pt) => {
+            const px = sx(pt.x);
+            const py = sy(pt.y);
+            return px >= loX && px <= hiX && py >= loY && py <= hiY;
+          })
+          .map((pt) => pt.id);
+        if (hitRuns.length > 0) selectRuns(hitRuns, additive);
+      }
+      setBrush(null);
+    },
+    [safePoints, selectRuns, sx, sy],
+  );
+
+  const isBrushing = brush !== null;
+  useEffect(() => {
+    if (!isBrushing) return;
+    const handleWindowUp = (ev: MouseEvent) => {
+      setBrush((cur) => {
+        if (cur) queueMicrotask(() => commitBrush(cur, ev.shiftKey));
+        return null;
+      });
+    };
+    window.addEventListener("mouseup", handleWindowUp);
+    return () => window.removeEventListener("mouseup", handleWindowUp);
+  }, [isBrushing, commitBrush]);
 
   const toSvgCoords = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
@@ -196,24 +233,7 @@ export function LinkedPlot({
         }}
         onMouseUp={(e) => {
           if (!brush) return;
-          const dx = Math.abs(brush.x1 - brush.x0);
-          const dy = Math.abs(brush.y1 - brush.y0);
-          if (dx >= 6 || dy >= 6) {
-            const loX = Math.min(brush.x0, brush.x1);
-            const hiX = Math.max(brush.x0, brush.x1);
-            const loY = Math.min(brush.y0, brush.y1);
-            const hiY = Math.max(brush.y0, brush.y1);
-            const hitRuns = points
-              .filter((pt) => pt.kind === "run")
-              .filter((pt) => {
-                const px = sx(pt.x);
-                const py = sy(pt.y);
-                return px >= loX && px <= hiX && py >= loY && py <= hiY;
-              })
-              .map((pt) => pt.id);
-            if (hitRuns.length > 0) selectRuns(hitRuns, e.shiftKey);
-          }
-          setBrush(null);
+          commitBrush(brush, e.shiftKey);
         }}
       >
         {/* Gridlines and ticks */}
@@ -257,9 +277,19 @@ export function LinkedPlot({
           return (
             <g
               key={box.label}
-              className="cursor-pointer"
+              tabIndex={0}
+              role="button"
+              aria-label={`Select ${box.label} box covered runs`}
+              className="cursor-pointer focus:outline-none"
+              onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 if (box.coveredRunIds?.length) selectRuns(box.coveredRunIds, e.shiftKey);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  if (box.coveredRunIds?.length) selectRuns(box.coveredRunIds, e.shiftKey);
+                }
               }}
             >
               <rect
@@ -332,21 +362,34 @@ export function LinkedPlot({
         })}
 
         {/* Points + CI whiskers */}
-        {points.map((pt) => {
+        {safePoints.map((pt) => {
           const cx = sx(pt.x);
           const cy = sy(pt.y);
           const selected = isSelected(pt);
           const stroke = pt.violates ? "var(--bad)" : pt.mark === "proposal" ? "var(--accent)" : pt.mark === "lod" ? "var(--warn)" : "var(--fg)";
+          const selectPoint = (additive: boolean) => {
+            if (pt.kind === "proposal" && pt.proposalIndex != null) toggleProposal(pt.proposalIndex, additive);
+            else toggleRun(pt.id, additive);
+          };
           return (
             <g
               key={`${pt.kind}-${pt.id}`}
-              className="cursor-pointer"
+              tabIndex={0}
+              role="button"
+              aria-label={`Select ${pt.label}`}
+              className="cursor-pointer focus:outline-none"
+              onMouseDown={(e) => e.stopPropagation()}
               onMouseEnter={() => setHover(pt)}
               onMouseLeave={() => setHover((cur) => (cur?.id === pt.id ? null : cur))}
               onClick={(e) => {
                 e.stopPropagation();
-                if (pt.kind === "proposal" && pt.proposalIndex != null) toggleProposal(pt.proposalIndex, e.shiftKey);
-                else toggleRun(pt.id, e.shiftKey);
+                selectPoint(e.shiftKey);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  selectPoint(e.shiftKey);
+                }
               }}
             >
               {pt.lo != null && pt.hi != null ? (

@@ -1842,6 +1842,9 @@ export type GateRecord = {
   auth_method?: string;
   decided_at: number;
   basis: "recorded";
+  override?: boolean;
+  override_reason?: string | null;
+  acknowledged_blockers?: unknown[] | null;
 };
 export type StageDef = {
   key: string;

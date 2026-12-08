@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useOptionalUploadJob } from "@/hooks/use-engine";
 import {
   applyHarmonize,
+  CampaignHasRunsError,
   draftHarmonize,
   getSetup,
   harmonizeIntoCampaign,
@@ -118,26 +119,28 @@ export function MultiFileHarmonize({
       }
 
       // `feed_mode` lives on `HarmonizeColumnSpec` (for feed signal columns).
-      if (feedMode !== "unset" && cols.length > 0) {
-        nextTable.columns = cols.map((c) =>
-          c.signal_kind === "feed" || c.feed_mode != null ? { ...c, feed_mode: feedMode } : c,
-        );
+      if (cols.length > 0) {
+        const nextMode = feedMode === "unset" ? "auto" : feedMode;
+        nextTable.columns = cols.map((c) => {
+          if (c.signal_kind !== "feed" && c.feed_mode == null) return c;
+          if (feedMode === "unset" && c.feed_mode == null) return c;
+          return { ...c, feed_mode: nextMode };
+        });
       }
       return nextTable;
     });
     return base;
   };
 
-  async function onFilesPicked(nextFiles: File[]) {
+  async function draftWithMode(nextFiles: File[], mode: "auto" | "offline") {
     if (nextFiles.length === 0) return;
-    setFiles(nextFiles);
     setDraft(null);
     setPreview(null);
     setRefusal(null);
     setNotice(null);
     setBusy("draft");
     try {
-      const res = await draftHarmonize(nextFiles, "auto");
+      const res = await draftHarmonize(nextFiles, mode);
       setDraft(res);
       const spec = (res.spec ?? {}) as Record<string, unknown>;
       const tables = Array.isArray(spec.tables) ? (spec.tables as DraftTable[]) : [];
@@ -170,6 +173,12 @@ export function MultiFileHarmonize({
     } finally {
       setBusy(null);
     }
+  }
+
+  async function onFilesPicked(nextFiles: File[]) {
+    if (nextFiles.length === 0) return;
+    setFiles(nextFiles);
+    await draftWithMode(nextFiles, "auto");
   }
 
   async function runPreview() {
@@ -209,6 +218,12 @@ export function MultiFileHarmonize({
     setRefusal(null);
     setNotice(null);
     try {
+      const res = await harmonizeIntoCampaign(campaignId, files, buildEffectiveSpec(), {
+        target,
+        anonymize,
+        replace,
+        asyncJob,
+      });
       if (lodNum != null) {
         let baseSetup: SetupDoc = { goal: "maximize", bounds: {}, linear_constraints: [], target_unit: null };
         try {
@@ -219,12 +234,6 @@ export function MultiFileHarmonize({
         }
         await putSetup(campaignId, { ...baseSetup, lod: lodNum });
       }
-      const res = await harmonizeIntoCampaign(campaignId, files, buildEffectiveSpec(), {
-        target,
-        anonymize,
-        replace,
-        asyncJob,
-      });
       const jobObj =
         res.job && typeof res.job === "object" && typeof (res.job as { id?: unknown }).id === "string"
           ? (res.job as Job)
@@ -238,12 +247,20 @@ export function MultiFileHarmonize({
       );
       onCompleted?.();
     } catch (e) {
-      const code = e instanceof EngineError ? e.code : "engine_error";
-      setRefusal({
-        code,
-        reason: engineMessage({ code, error: e instanceof EngineError ? e.detail : null }).message,
-        fix: e instanceof EngineError ? (e.fix ?? (code === "ambiguous_feed_mode" ? "Choose cumulative or bolus under feed_mode and retry." : undefined)) : undefined,
-      });
+      if (e instanceof CampaignHasRunsError) {
+        setRefusal({
+          code: "campaign_has_runs",
+          reason: e.message,
+          fix: "Tick 'Replace existing runs' above and retry.",
+        });
+      } else {
+        const code = e instanceof EngineError ? e.code : "engine_error";
+        setRefusal({
+          code,
+          reason: engineMessage({ code, error: e instanceof EngineError ? e.detail : null }).message,
+          fix: e instanceof EngineError ? (e.fix ?? (code === "ambiguous_feed_mode" ? "Choose cumulative or bolus under feed_mode and retry." : undefined)) : undefined,
+        });
+      }
     } finally {
       setBusy(null);
     }
@@ -251,6 +268,10 @@ export function MultiFileHarmonize({
 
   const previewRows = preview?.preview_rows ?? [];
   const previewCols = previewRows.length > 0 ? Object.keys(previewRows[0]).slice(0, 7) : [];
+  const aucNeedsTime =
+    aggMode === "auc" &&
+    Array.isArray(draft?.spec?.tables) &&
+    (draft.spec.tables as DraftTable[]).some((t) => t.kind === "assay_endpoints" && !t.time_column);
 
   return (
     <div className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-4">
@@ -389,13 +410,26 @@ export function MultiFileHarmonize({
             </div>
           ) : null}
 
+          {aucNeedsTime ? (
+            <p className="text-caption text-warn">
+              Assay table lacks a time column, so AUC aggregation is skipped unless a time column is present.
+            </p>
+          ) : null}
+
           {refusal ? (
-            <RefusalCard
-              code={refusal.code}
-              reason={refusal.reason}
-              whatWouldFixIt={refusal.fix}
-              severity={refusal.code === "external_llm_denied" ? "bad" : "warn"}
-            />
+            <div className="flex flex-col gap-2">
+              <RefusalCard
+                code={refusal.code}
+                reason={refusal.reason}
+                whatWouldFixIt={refusal.fix}
+                severity={refusal.code === "external_llm_denied" ? "bad" : "warn"}
+              />
+              {refusal.code === "external_llm_denied" && files.length > 0 ? (
+                <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => void draftWithMode(files, "offline")}>
+                  Retry in offline deterministic mode
+                </Button>
+              ) : null}
+            </div>
           ) : null}
 
           {notice ? (
@@ -423,6 +457,7 @@ export function MultiFileHarmonize({
             {preview ? (
               <span className="font-mono text-caption text-fg-muted tabular-nums">
                 {formatValue(previewRows.length, { quantity: "count" }).text} preview rows · {formatValue(preview.censored_total, { quantity: "count" }).text} censored (&lt;LOD/BLQ)
+                {typeof preview.join_audit?.matched_runs === "number" ? ` · ${formatValue(preview.join_audit.matched_runs, { quantity: "count" }).text} joined` : ""}
               </span>
             ) : null}
           </div>

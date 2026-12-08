@@ -133,7 +133,18 @@ export function WorkspaceSelectionProvider({ children }: { children: ReactNode }
       const next = new Map(prev);
       for (const row of rows) {
         const cur = next.get(row.runId);
-        if (!cur || cur.measured !== row.measured || cur.sourceFile !== row.sourceFile || cur.clone !== row.clone) {
+        if (
+          !cur ||
+          cur.measured !== row.measured ||
+          cur.pending !== row.pending ||
+          cur.predAtStart !== row.predAtStart ||
+          cur.loAtStart !== row.loAtStart ||
+          cur.hiAtStart !== row.hiAtStart ||
+          cur.sourceFile !== row.sourceFile ||
+          cur.clone !== row.clone ||
+          cur.scaleLabel !== row.scaleLabel ||
+          cur.hash !== row.hash
+        ) {
           next.set(row.runId, { ...cur, ...row });
           changed = true;
         }
@@ -149,7 +160,17 @@ export function WorkspaceSelectionProvider({ children }: { children: ReactNode }
       for (const row of rows) {
         next.set(row.index, row);
         const cur = prev.get(row.index);
-        if (!cur || cur.pred !== row.pred || cur.label !== row.label) changed = true;
+        if (
+          !cur ||
+          cur.pred !== row.pred ||
+          cur.lo !== row.lo ||
+          cur.hi !== row.hi ||
+          cur.pFeasible !== row.pFeasible ||
+          cur.mode !== row.mode ||
+          cur.label !== row.label
+        ) {
+          changed = true;
+        }
       }
       return changed ? next : prev;
     });

@@ -9,6 +9,14 @@ import { getSetup, putSetup, type CqaConstraintInput, type PopulatedResult, type
 import { EngineError, engineMessage } from "@/lib/engine-error";
 import { formatValue } from "@/lib/num";
 
+type CachedCqaState = {
+  analysisUpdated: number | null;
+  constraints: CqaConstraintInput[];
+  minProb: string;
+};
+
+const savedCqaCache = new Map<string, CachedCqaState>();
+
 export function CqaConstraintsBar({
   campaignId,
   analysis,
@@ -18,8 +26,17 @@ export function CqaConstraintsBar({
   analysis: PopulatedResult;
   onSaved?: () => void;
 }) {
-  const setupKey = `${analysis.updated ?? ""}:${JSON.stringify(analysis.setup ?? null)}`;
+  const cached = savedCqaCache.get(campaignId);
+  const useCache = cached != null && cached.analysisUpdated === (analysis.updated ?? null);
+  const setupKey = `${analysis.updated ?? ""}:${useCache ? JSON.stringify(cached) : JSON.stringify(analysis.setup ?? null)}`;
   return <CqaConstraintsBarInner key={setupKey} campaignId={campaignId} analysis={analysis} onSaved={onSaved} />;
+}
+
+function parseOptionalBound(raw: string): { ok: true; value: number | null } | { ok: false } {
+  const s = raw.trim();
+  if (!s) return { ok: true, value: null };
+  const n = Number(s);
+  return Number.isFinite(n) ? { ok: true, value: n } : { ok: false };
 }
 
 function CqaConstraintsBarInner({
@@ -32,8 +49,10 @@ function CqaConstraintsBarInner({
   onSaved?: () => void;
 }) {
   const rawSetup = analysis.setup as (Record<string, unknown> & { cqa_constraints?: CqaConstraintInput[]; cqa_min_prob?: number | null }) | null | undefined;
-  const initialCqa = Array.isArray(rawSetup?.cqa_constraints) ? rawSetup.cqa_constraints : [];
-  const initialProb = typeof rawSetup?.cqa_min_prob === "number" ? String(rawSetup.cqa_min_prob) : "0.50";
+  const cached = savedCqaCache.get(campaignId);
+  const useCache = cached != null && cached.analysisUpdated === (analysis.updated ?? null);
+  const initialCqa = useCache ? cached.constraints : Array.isArray(rawSetup?.cqa_constraints) ? rawSetup.cqa_constraints : [];
+  const initialProb = useCache ? cached.minProb : typeof rawSetup?.cqa_min_prob === "number" ? String(rawSetup.cqa_min_prob) : "0.50";
 
   const [constraints, setConstraints] = useState<CqaConstraintInput[]>(initialCqa);
   const [minProb, setMinProb] = useState(initialProb);
@@ -46,23 +65,51 @@ function CqaConstraintsBarInner({
   const sobolFillIns = typeof analysis.cqa_sobol_fill_ins === "number" ? analysis.cqa_sobol_fill_ins : 0;
   const covBasis = analysis.coverage_basis;
 
-  function addRow() {
+  function validateDraftRow(): { ok: true; row: CqaConstraintInput } | { ok: false; error: string } | null {
     const column = colDraft.trim();
-    if (!column) return;
-    const lower = loDraft.trim() ? Number(loDraft) : null;
-    const upper = hiDraft.trim() ? Number(hiDraft) : null;
-    if ((lower != null && !Number.isFinite(lower)) || (upper != null && !Number.isFinite(upper))) return;
-    setConstraints((prev) => [...prev.filter((c) => c.column !== column), { column, lower, upper, hard: true }]);
+    if (!column) return null;
+    const lo = parseOptionalBound(loDraft);
+    const hi = parseOptionalBound(hiDraft);
+    if (!lo.ok || !hi.ok) return { ok: false, error: "CQA bounds must be finite numbers." };
+    if (lo.value == null && hi.value == null) return { ok: false, error: "Enter at least a lower or upper bound." };
+    if (lo.value != null && hi.value != null && lo.value > hi.value) {
+      return { ok: false, error: "Lower bound must be <= upper bound." };
+    }
+    return { ok: true, row: { column, lower: lo.value, upper: hi.value, hard: true } };
+  }
+
+  function addRow() {
+    const parsed = validateDraftRow();
+    if (!parsed) return;
+    if (!parsed.ok) {
+      setMsg({ tone: "bad", text: parsed.error });
+      return;
+    }
+    setConstraints((prev) => [...prev.filter((c) => c.column !== parsed.row.column), parsed.row]);
     setColDraft("");
     setLoDraft("");
     setHiDraft("");
+    setMsg(null);
   }
 
   async function saveConstraints() {
     const p = Number(minProb);
     if (!Number.isFinite(p) || p <= 0 || p > 1) {
-      setMsg({ tone: "bad", text: "cqa_min_prob must be between 0 and 1." });
+      setMsg({ tone: "bad", text: "cqa_min_prob must be between 0 (exclusive) and 1." });
       return;
+    }
+    let nextConstraints = constraints;
+    const draftCheck = validateDraftRow();
+    if (draftCheck) {
+      if (!draftCheck.ok) {
+        setMsg({ tone: "bad", text: draftCheck.error });
+        return;
+      }
+      nextConstraints = [...constraints.filter((c) => c.column !== draftCheck.row.column), draftCheck.row];
+      setConstraints(nextConstraints);
+      setColDraft("");
+      setLoDraft("");
+      setHiDraft("");
     }
     setBusy(true);
     setMsg(null);
@@ -81,8 +128,13 @@ function CqaConstraintsBarInner({
       }
       await putSetup(campaignId, {
         ...baseSetup,
-        cqa_constraints: constraints,
+        cqa_constraints: nextConstraints,
         cqa_min_prob: p,
+      });
+      savedCqaCache.set(campaignId, {
+        analysisUpdated: analysis.updated ?? null,
+        constraints: nextConstraints,
+        minProb: String(p),
       });
       setMsg({ tone: "good", text: "Saved CQA constraints & cqa_min_prob. Re-analyze to update proposals." });
       onSaved?.();
@@ -114,8 +166,8 @@ function CqaConstraintsBarInner({
             <Input
               type="number"
               step="0.05"
-              min="0.05"
-              max="0.99"
+              min="0.01"
+              max="1"
               value={minProb}
               onChange={(e) => setMinProb(e.target.value)}
               className="h-8 w-20 font-mono text-caption"

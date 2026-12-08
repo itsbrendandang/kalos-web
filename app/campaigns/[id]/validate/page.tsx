@@ -55,7 +55,7 @@ export default function ValidatePage() {
     if (!ready || scrolled.current) return;
     scrolled.current = true;
     const target = window.location.hash.slice(1);
-    if (target === "run" || target === "record" || target === "learn" || target === "reanalyze" || target === "run-log" || target === "track-record") document.getElementById(target)?.scrollIntoView();
+    if (target === "run" || target === "batch-grid" || target === "record" || target === "learn" || target === "reanalyze" || target === "run-log" || target === "track-record") document.getElementById(target)?.scrollIntoView();
   }, [ready]);
 
   const top = (

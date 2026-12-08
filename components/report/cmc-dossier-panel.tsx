@@ -9,7 +9,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { downloadCmcPackage, exportCmcPackage } from "@/lib/api";
 import { EngineError, engineMessage } from "@/lib/engine-error";
 
-export function CmcDossierPanel({ campaignId }: { campaignId: string }) {
+export function CmcDossierPanel({
+  campaignId,
+  rangesRequest,
+}: {
+  campaignId: string;
+  rangesRequest?: { threshold: number; probability: number } | null;
+}) {
   const [calibrate, setCalibrate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -23,7 +29,12 @@ export function CmcDossierPanel({ campaignId }: { campaignId: string }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await exportCmcPackage(campaignId, { calibrate_uncertainty: calibrate });
+      const body: Record<string, unknown> = { calibrate_uncertainty: calibrate };
+      if (rangesRequest) {
+        body.threshold = rangesRequest.threshold;
+        body.probability = rangesRequest.probability;
+      }
+      const res = await exportCmcPackage(campaignId, body);
       if (res.kind === "json") {
         const d = res.data;
         const bid = typeof d.bundle_id === "string" ? d.bundle_id : typeof d.id === "string" ? d.id : null;

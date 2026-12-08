@@ -13,6 +13,7 @@ vi.mock("next/link", () => ({
 vi.mock("next/navigation", () => ({ usePathname: () => "/campaigns/cmp_ui/predict" }));
 
 import { MultiFileHarmonize } from "@/components/harmonize/multi-file-harmonize";
+import { CqaConstraintsBar } from "@/components/predict/cqa-constraints-bar";
 import { AuditVerifyPanel } from "@/components/report/audit-verify-panel";
 import { CmcDossierPanel } from "@/components/report/cmc-dossier-panel";
 import { NorParExplorer } from "@/components/report/nor-par-explorer";
@@ -231,7 +232,7 @@ describe("BatchPasteGrid", () => {
     );
 
     const runs: CampaignRun[] = [
-      { id: "R-0061", recipe: {}, pred: 4.0, std: 0.1, mode: "exploit", reason: "r", result: null, awaiting: true, round: 1 },
+      { id: "ab12cd3456", recipe: {}, pred: 4.0, std: 0.1, mode: "exploit", reason: "r", result: null, awaiting: true, round: 1 },
       { id: "R-0062", recipe: {}, pred: 3.9, std: 0.1, mode: "exploit", reason: "r", result: null, awaiting: true, round: 1 },
     ];
 
@@ -242,7 +243,7 @@ describe("BatchPasteGrid", () => {
     );
 
     fireEvent.change(screen.getByLabelText("Paste batch results"), {
-      target: { value: "R-0061\t4100 mg/L\nR-0062\t<LOD" },
+      target: { value: "ab12cd\t4100 mg/L\nR-0062\t<LOD" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Apply paste" }));
 
@@ -251,7 +252,86 @@ describe("BatchPasteGrid", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Commit batch \(1 rows\)/ }));
     await waitFor(() => expect(reanalyzed).toBe(1));
-    expect(recorded).toEqual([{ id: "R-0061", value: 4.1 }]);
+    expect(recorded).toEqual([{ id: "ab12cd3456", value: 4.1 }]);
+  });
+
+  it("renders CqaConstraintsBar validation and preserves saved constraints before re-analysis", async () => {
+    let savedBody: Record<string, unknown> | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith(`/api/campaigns/${ID}/setup`) && init?.method === "PUT") {
+          savedBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+          return json({ setup: savedBody });
+        }
+        if (url.endsWith(`/api/campaigns/${ID}/setup`)) {
+          return json({ setup: { goal: "maximize", bounds: {}, linear_constraints: [], target_unit: "g/L" } });
+        }
+        return json({});
+      }),
+    );
+
+    const { unmount } = render(<CqaConstraintsBar campaignId={ID} analysis={SAMPLE_ANALYSIS} />);
+    fireEvent.change(screen.getByPlaceholderText(/CQA column/), { target: { value: "HMW_pct" } });
+    fireEvent.change(screen.getByPlaceholderText("Lower (min)"), { target: { value: "5" } });
+    fireEvent.change(screen.getByPlaceholderText("Upper (max)"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add CQA bound/ }));
+    expect(screen.getByText(/Lower bound must be <= upper bound/)).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText("Lower (min)"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save CQA setup" }));
+    await waitFor(() => expect(savedBody).not.toBeNull());
+    expect(savedBody).toMatchObject({ cqa_constraints: [{ column: "HMW_pct", lower: null, upper: 2, hard: true }] });
+
+    unmount();
+    render(<CqaConstraintsBar campaignId={ID} analysis={SAMPLE_ANALYSIS} />);
+    expect(screen.getByText("HMW_pct")).toBeTruthy();
+  });
+});
+
+describe("MultiFileHarmonize refusal & offline retry", () => {
+  it("offers offline deterministic retry on 403 external_llm_denied and clean hint on 409 campaign_has_runs", async () => {
+    const draftModes: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/api/harmonize/draft")) {
+          const mode = String((init?.body as FormData).get("mode"));
+          draftModes.push(mode);
+          if (mode === "auto") return json({ code: "external_llm_denied", error: "outbound LLM blocked" }, 403);
+          return json({
+            spec: { schema_version: "kalos-harmonize/1", tables: [{ table_id: "runs.csv", kind: "run_metadata", join_key: "run_id", columns: [{ raw_name: "run_id", semantic_role: "run_id" }] }] },
+            spec_sha256: "abc",
+            source_hashes: {},
+            tables: [{ table_id: "runs.csv", n_rows: 3, columns: ["run_id"] }],
+            warnings: [],
+            created_by: "offline",
+            model: null,
+            provider_path: "offline",
+            provider_attempts: [],
+          });
+        }
+        if (url.includes(`/api/campaigns/${ID}/harmonize`)) {
+          return json({ code: "campaign_has_runs", error: "Campaign already has runs", n_runs: 4 }, 409);
+        }
+        return json({});
+      }),
+    );
+
+    render(<MultiFileHarmonize campaignId={ID} target="titer_g_L" />);
+    const input = screen.getByLabelText("Choose multi-file instrument packet") as HTMLInputElement;
+    const f = new File(["run_id\nR1\n"], "runs.csv", { type: "text/csv" });
+    fireEvent.change(input, { target: { files: [f] } });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Retry in offline deterministic mode" }));
+    expect(await screen.findByText(/Spec drafted \(offline\)/)).toBeTruthy();
+    expect(draftModes).toEqual(["auto", "offline"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Harmonize into campaign" }));
+    expect((await screen.findAllByText("campaign_has_runs")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Tick 'Replace existing runs' above and retry\./)).toBeTruthy();
   });
 });
 
@@ -322,22 +402,28 @@ describe("Scale-Up clones & 409 gate_blocked override modal", () => {
     });
   });
 
-  it("loads clone registry, updates clone status, and logs append-only titer", async () => {
-    let putStatus: string | null = null;
+  it("loads clone registry, preserves metadata on status PUT, sorts scales physically, and logs append-only titer", async () => {
+    let putBody: Record<string, unknown> | null = null;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         if (url.endsWith(`/api/campaigns/${ID}/clones`)) {
-          return json({ campaign_id: ID, clones: [{ label: "C-114", status: "lead", fields: {}, updated_at: 1, updated_by: "op" }], seen_in_data: ["C-114"], unregistered_labels: [], max_clones: 20 });
+          return json({
+            campaign_id: ID,
+            clones: [{ label: "C-114", status: "lead", fields: { host: "CHO-K1" }, updated_at: 1, updated_by: "op" }],
+            seen_in_data: ["C-114"],
+            unregistered_labels: [],
+            max_clones: 20,
+          });
         }
         if (url.endsWith(`/api/campaigns/${ID}/clones/summary`)) return json({});
         if (url.includes("/clones/C-114/titer-history")) {
           return json({ campaign_id: ID, label: "C-114", limit: 40, history: { items: [{ id: 1, label: "C-114", basis: "harvest_titer", value: 4.1, unit: "g/L", scale_label: "2 L", age_kind: "pdl", age_value: 20, recorded_at: 1, actor: "op", basis_kind: "measured", is_correction: false }], has_more: false, next_before_id: null }, notes: "" });
         }
         if (url.endsWith(`/api/campaigns/${ID}/clones/C-114`) && init?.method === "PUT") {
-          putStatus = (JSON.parse(String(init.body)) as { status: string }).status;
-          return json({ campaign_id: ID, clone: { label: "C-114", status: putStatus, fields: {}, updated_at: 2, updated_by: "op" } });
+          putBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+          return json({ campaign_id: ID, clone: { label: "C-114", status: String(putBody.status), fields: { host: "CHO-K1" }, updated_at: 2, updated_by: "op" } });
         }
         return json({});
       }),
@@ -366,7 +452,7 @@ describe("Scale-Up clones & 409 gate_blocked override modal", () => {
                 n_replicated_recipes: 1,
                 n_fitted: 6,
                 rounds: null,
-                scales: ["2 L", "50 L"],
+                scales: ["10 L", "2 L"],
                 flags: [],
                 outcomes: {
                   titer_g_L: {
@@ -388,44 +474,8 @@ describe("Scale-Up clones & 409 gate_blocked override modal", () => {
                     replicate_sd: null,
                     replicate_sd_reason: null,
                     by_scale: {
-                      "2 L": {
-                        basis: "measured",
-                        n_runs: 3,
-                        n_missing: 0,
-                        n_recipes: 2,
-                        n_replicated_recipes: 1,
-                        mean: 4.2,
-                        sd: 0.1,
-                        median: 4.2,
-                        min: 4.1,
-                        max: 4.3,
-                        best: 4.3,
-                        best_run_id: null,
-                        ci95: null,
-                        ci_reason: null,
-                        coverage: 0.95,
-                        replicate_sd: null,
-                        replicate_sd_reason: null,
-                      },
-                      "50 L": {
-                        basis: "measured",
-                        n_runs: 3,
-                        n_missing: 0,
-                        n_recipes: 2,
-                        n_replicated_recipes: 1,
-                        mean: 3.5,
-                        sd: 0.1,
-                        median: 3.5,
-                        min: 3.4,
-                        max: 3.6,
-                        best: 3.6,
-                        best_run_id: null,
-                        ci95: null,
-                        ci_reason: null,
-                        coverage: 0.95,
-                        replicate_sd: null,
-                        replicate_sd_reason: null,
-                      },
+                      "10 L": { basis: "measured", n_runs: 3, n_missing: 0, n_recipes: 2, n_replicated_recipes: 1, mean: 3.5, sd: 0.1, median: 3.5, min: 3.4, max: 3.6, best: 3.6, best_run_id: null, ci95: null, ci_reason: null, coverage: 0.95, replicate_sd: null, replicate_sd_reason: null },
+                      "2 L": { basis: "measured", n_runs: 3, n_missing: 0, n_recipes: 2, n_replicated_recipes: 1, mean: 4.2, sd: 0.1, median: 4.2, min: 4.1, max: 4.3, best: 4.3, best_run_id: null, ci95: null, ci_reason: null, coverage: 0.95, replicate_sd: null, replicate_sd_reason: null },
                     },
                   },
                 },
@@ -437,7 +487,7 @@ describe("Scale-Up clones & 409 gate_blocked override modal", () => {
                 n_replicated_recipes: 1,
                 n_fitted: 6,
                 rounds: null,
-                scales: ["2 L", "50 L"],
+                scales: ["10 L", "2 L"],
                 flags: [],
                 outcomes: {
                   titer_g_L: {
@@ -459,44 +509,8 @@ describe("Scale-Up clones & 409 gate_blocked override modal", () => {
                     replicate_sd: null,
                     replicate_sd_reason: null,
                     by_scale: {
-                      "2 L": {
-                        basis: "measured",
-                        n_runs: 3,
-                        n_missing: 0,
-                        n_recipes: 2,
-                        n_replicated_recipes: 1,
-                        mean: 3.8,
-                        sd: 0.1,
-                        median: 3.8,
-                        min: 3.7,
-                        max: 3.9,
-                        best: 3.9,
-                        best_run_id: null,
-                        ci95: null,
-                        ci_reason: null,
-                        coverage: 0.95,
-                        replicate_sd: null,
-                        replicate_sd_reason: null,
-                      },
-                      "50 L": {
-                        basis: "measured",
-                        n_runs: 3,
-                        n_missing: 0,
-                        n_recipes: 2,
-                        n_replicated_recipes: 1,
-                        mean: 4.3,
-                        sd: 0.1,
-                        median: 4.3,
-                        min: 4.2,
-                        max: 4.4,
-                        best: 4.4,
-                        best_run_id: null,
-                        ci95: null,
-                        ci_reason: null,
-                        coverage: 0.95,
-                        replicate_sd: null,
-                        replicate_sd_reason: null,
-                      },
+                      "10 L": { basis: "measured", n_runs: 3, n_missing: 0, n_recipes: 2, n_replicated_recipes: 1, mean: 4.3, sd: 0.1, median: 4.3, min: 4.2, max: 4.4, best: 4.4, best_run_id: null, ci95: null, ci_reason: null, coverage: 0.95, replicate_sd: null, replicate_sd_reason: null },
+                      "2 L": { basis: "measured", n_runs: 3, n_missing: 0, n_recipes: 2, n_replicated_recipes: 1, mean: 3.8, sd: 0.1, median: 3.8, min: 3.7, max: 3.9, best: 3.9, best_run_id: null, ci95: null, ci_reason: null, coverage: 0.95, replicate_sd: null, replicate_sd_reason: null },
                     },
                   },
                 },
@@ -508,11 +522,13 @@ describe("Scale-Up clones & 409 gate_blocked override modal", () => {
       />,
     );
     expect(await screen.findByText(/Rank reversal: C-114 → C-207/)).toBeTruthy();
+    const slopeHeaders = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(slopeHeaders.slice(0, 3)).toEqual(["clone", "2 L", "10 L"]);
     expect(screen.getAllByText("C-114").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("C-207")).toBeTruthy();
     expect(await screen.findByText(/pdl 20: 4\.1/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Status for clone C-114"), { target: { value: "backup" } });
-    await waitFor(() => expect(putStatus).toBe("backup"));
+    await waitFor(() => expect(putBody).toMatchObject({ status: "backup", host: "CHO-K1" }));
   });
 });
 

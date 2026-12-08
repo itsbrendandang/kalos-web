@@ -71,7 +71,19 @@ export function BatchPasteGrid({
 
   const awaiting = useMemo(() => runs.filter((r) => r.awaiting), [runs]);
   const completed = useMemo(() => runs.filter((r) => !r.awaiting && r.result != null), [runs]);
-  const knownIds = useMemo(() => new Set(runs.map((r) => r.id)), [runs]);
+  const awaitingMap = useMemo(() => {
+    const exact = new Map<string, string>();
+    for (const r of awaiting) exact.set(r.id, r.id);
+    const resolveId = (rawId: string): string | null => {
+      if (exact.has(rawId)) return rawId;
+      if (rawId.length >= 6) {
+        const prefixMatches = awaiting.filter((r) => r.id.startsWith(rawId));
+        if (prefixMatches.length === 1) return prefixMatches[0].id;
+      }
+      return null;
+    };
+    return { exact, resolveId };
+  }, [awaiting]);
 
   useEffect(() => {
     registerRuns(
@@ -100,14 +112,20 @@ export function BatchPasteGrid({
       const parts = trimmed.split(/[\t,;]+|\s{2,}/).map((p) => p.trim()).filter(Boolean);
       const tokens = parts.length >= 2 ? parts : trimmed.split(/\s+/);
       if (tokens.length < 2) continue;
-      const runId = tokens[0];
+      const resolvedId = awaitingMap.resolveId(tokens[0]);
       const valueToken = parts.length >= 2 ? parts[1] : tokens.slice(1).join(" ");
-      if (!knownIds.has(runId)) {
-        next[runId] = { runId, rawText: valueToken, numericValue: null, status: "unmatched", note: "run_id not in pending batch" };
+      if (!resolvedId) {
+        next[tokens[0]] = {
+          runId: tokens[0],
+          rawText: valueToken,
+          numericValue: null,
+          status: "unmatched",
+          note: "run_id not in awaiting batch",
+        };
         continue;
       }
       const parsed = normalizeMassConc(valueToken, unit);
-      next[runId] = { runId, rawText: valueToken, numericValue: parsed.value, status: parsed.status, note: parsed.note };
+      next[resolvedId] = { runId: resolvedId, rawText: valueToken, numericValue: parsed.value, status: parsed.status, note: parsed.note };
     }
     setDrafts(next);
     setMessage(null);
@@ -121,7 +139,9 @@ export function BatchPasteGrid({
     }));
   }
 
-  const readyRows = Object.values(drafts).filter((d) => (d.status === "valid" || d.status === "converted") && d.numericValue != null && knownIds.has(d.runId));
+  const readyRows = Object.values(drafts).filter(
+    (d) => (d.status === "valid" || d.status === "converted") && d.numericValue != null && awaitingMap.exact.has(d.runId),
+  );
 
   async function commitBatchAndReanalyze() {
     if (readyRows.length === 0 || busy || readOnly) return;
@@ -133,11 +153,22 @@ export function BatchPasteGrid({
         if (row.numericValue == null) continue;
         await logResult(row.runId, row.numericValue);
         saved += 1;
+        setDrafts((prev) => {
+          const next = { ...prev };
+          delete next[row.runId];
+          return next;
+        });
       }
-      await reanalyze();
-      setDrafts({});
+      const outcome = await reanalyze();
       setPaste("");
-      setMessage({ tone: "good", text: `Committed ${saved} measured results and queued re-analysis.` });
+      if (outcome.kind === "succeeded") {
+        setMessage({ tone: "good", text: `Committed ${saved} measured results and completed re-analysis.` });
+      } else {
+        setMessage({
+          tone: "bad",
+          text: `Committed ${saved} measured results, but re-analysis ${outcome.kind}. Check the Validate section below.`,
+        });
+      }
     } catch (e) {
       const code = e instanceof EngineError ? e.code : "engine_error";
       setMessage({
@@ -206,7 +237,7 @@ export function BatchPasteGrid({
         </div>
 
         {awaiting.length > 0 ? (
-          <div className="overflow-x-auto">
+          <div className="max-h-80 overflow-auto">
             <table className="w-full border-collapse text-left font-mono text-caption tabular-nums">
               <thead>
                 <tr className="border-b border-border text-fg-muted">
@@ -217,7 +248,7 @@ export function BatchPasteGrid({
                 </tr>
               </thead>
               <tbody>
-                {awaiting.slice(0, 12).map((r) => {
+                {awaiting.map((r) => {
                   const d = drafts[r.id];
                   const sp = startPredOf(r);
                   return (

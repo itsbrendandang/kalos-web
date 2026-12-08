@@ -15,17 +15,28 @@ export function LinkedPredictCharts({ analysis }: { analysis: PopulatedResult })
   const primarySlice = slices[0] ?? null;
   const surface = analysis.response_surface ?? null;
 
+  const sharesOofOrder = !analysis.noise?.replicate_aware && surface != null && surface.runs.length === oof.length;
+
   useEffect(() => {
-    registerRuns(
-      oof.map(([measured, predicted], i) => ({
-        runId: `OOF-${i + 1}`,
-        measured,
-        predAtStart: predicted,
-        unit,
-        sourceFile: analysis.dataset,
-        hash: analysis.proposal_provenance?.provenance_sha256 ?? null,
-      })),
-    );
+    const oofRows = oof.map(([measured, predicted], i) => ({
+      runId: `OOF-${i + 1}`,
+      measured,
+      predAtStart: predicted,
+      unit,
+      sourceFile: analysis.dataset,
+      hash: analysis.proposal_provenance?.provenance_sha256 ?? null,
+    }));
+    const fitRows =
+      surface && !sharesOofOrder
+        ? surface.runs.map(([x, y], i) => ({
+            runId: `FIT-${i + 1}`,
+            recipe: { [surface.x_feature]: x, [surface.y_feature]: y },
+            unit,
+            sourceFile: analysis.dataset,
+            hash: analysis.proposal_provenance?.provenance_sha256 ?? null,
+          }))
+        : [];
+    registerRuns([...oofRows, ...fitRows]);
     registerProposals(
       proposals.map((p, i) => {
         const iv = intervalAt(p.intervals, 0.95) ?? intervalAt(p.intervals, 0.9);
@@ -42,7 +53,7 @@ export function LinkedPredictCharts({ analysis }: { analysis: PopulatedResult })
         };
       }),
     );
-  }, [oof, proposals, unit, analysis.dataset, analysis.proposal_provenance?.provenance_sha256, registerRuns, registerProposals]);
+  }, [oof, proposals, surface, sharesOofOrder, unit, analysis.dataset, analysis.proposal_provenance?.provenance_sha256, registerRuns, registerProposals]);
 
   const oofPoints = useMemo<PlotPoint[]>(() => {
     const qNorm = analysis.interval_method?.levels?.find((l) => l.available && l.q_norm != null)?.q_norm;
@@ -97,13 +108,14 @@ export function LinkedPredictCharts({ analysis }: { analysis: PopulatedResult })
 
   const contourPoints = useMemo<PlotPoint[]>(() => {
     if (!surface) return [];
+    const prefix = sharesOofOrder ? "OOF" : "FIT";
     const out: PlotPoint[] = surface.runs.map(([x, y], i) => ({
-      id: `OOF-${i + 1}`,
+      id: `${prefix}-${i + 1}`,
       kind: "run",
       x,
       y,
       mark: "measured",
-      label: `OOF-${i + 1}`,
+      label: `${prefix}-${i + 1}`,
       unit: null,
     }));
     proposals.forEach((p, i) => {
@@ -124,7 +136,7 @@ export function LinkedPredictCharts({ analysis }: { analysis: PopulatedResult })
       }
     });
     return out;
-  }, [surface, proposals, unit]);
+  }, [surface, sharesOofOrder, proposals, unit]);
 
   const isUncensored = analysis.coverage_basis === "uncensored_model_held_out";
 

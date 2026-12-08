@@ -93,7 +93,18 @@ export function GateOverrideModal({
               <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="button" variant="destructive" size="sm" disabled={!ready} onClick={() => onConfirm(trimmed)}>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={!ready}
+                onClick={() => {
+                  const val = trimmed;
+                  setAck(false);
+                  setReason("");
+                  onConfirm(val);
+                }}
+              >
                 {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
                 Record Go with override
               </Button>

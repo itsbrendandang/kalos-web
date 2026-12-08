@@ -166,10 +166,22 @@ function EvidencePanel({ evidence: e }: { evidence: ComputedEvidence | null }) {
             </p>
           ) : null}
           {e.blockers?.length ? (
-            <ul className="flex flex-col gap-1 rounded-lg border border-bad/30 bg-bad-soft/50 p-2.5 text-caption text-bad">
-              {e.blockers.map((b, i) => (
-                <li key={i}>{b.message ?? b.reason ?? b.code ?? "Critical gate blocker"}</li>
-              ))}
+            <ul className="flex flex-col gap-1.5 text-caption">
+              {e.blockers.map((b, i) => {
+                const isWarn = b.severity === "warning";
+                return (
+                  <li
+                    key={i}
+                    className={cn(
+                      "rounded-lg border p-2.5",
+                      isWarn ? "border-warn/30 bg-warn-soft/50 text-warn" : "border-bad/30 bg-bad-soft/50 text-bad",
+                    )}
+                  >
+                    <span className="font-medium">{isWarn ? "Warning: " : "Blocker: "}</span>
+                    {b.message ?? b.reason ?? b.code ?? "Stage gate blocker"}
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
           {e.divergence_flags?.length ? (
@@ -362,7 +374,9 @@ function DecisionPanel({
             gateKey={gateKey}
             blockers={
               gate?.computed_evidence?.available && gate.computed_evidence.blockers?.length
-                ? gate.computed_evidence.blockers.map((b) => b.message ?? b.reason ?? b.code ?? "Critical gate blocker")
+                ? gate.computed_evidence.blockers
+                    .filter((b) => b.severity !== "warning")
+                    .map((b) => b.message ?? b.reason ?? b.code ?? "Critical gate blocker")
                 : ["Stage gate blockers require explicit written override."]
             }
             busy={busy}
@@ -382,11 +396,20 @@ function RecordedRow({ r, headline = false }: { r: GateRecord; headline?: boolea
       <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5", headline ? "text-body" : "text-caption")}>
         <GateDiamond recorded size={headline ? 14 : 11} />
         <span className="font-medium text-fg">{decisionWord(r.decision)}</span>
+        {r.override ? (
+          <span className="rounded-full border border-warn/40 bg-warn-soft px-2 py-0.5 font-mono text-caption text-warn">Override</span>
+        ) : null}
         <span className="text-fg-muted">
           by {r.decided_by} · {recordedAt(r.decided_at)}
         </span>
       </p>
       <p className={cn("whitespace-pre-wrap text-fg", headline ? "text-body" : "text-caption")}>{r.note}</p>
+      {r.override && r.override_reason ? (
+        <p className="rounded border border-warn/30 bg-warn-soft/40 px-2.5 py-1.5 text-caption text-fg">
+          <span className="font-medium text-warn">Override rationale: </span>
+          {r.override_reason}
+        </p>
+      ) : null}
       {r.evidence_linked?.length ? (
         <ul className="flex flex-col gap-0.5 text-caption text-fg-muted">
           {r.evidence_linked.map((e) => (

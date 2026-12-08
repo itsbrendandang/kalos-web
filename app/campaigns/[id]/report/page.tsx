@@ -155,7 +155,7 @@ function Report({ detail, analysis }: { detail: CampaignDetail; analysis: Popula
       <Section id="downloads" title="Downloads" className="print:hidden">
         <div className="flex flex-col gap-6">
           <Downloads pkg={pkg} build={build} buildFull={buildFull} campaignName={meta.name} generatedAt={shownAt} />
-          <CmcDossierPanel campaignId={meta.id} />
+          <CmcDossierPanel campaignId={meta.id} rangesRequest={ranges?.request ?? null} />
         </div>
       </Section>
 
@@ -206,7 +206,7 @@ function Report({ detail, analysis }: { detail: CampaignDetail; analysis: Popula
       <Section id="provenance" title="Provenance" description="Full values, so this report can be matched to the engine run that produced it.">
         <div className="flex flex-col gap-6">
           <ProvenanceBlock pkg={pkg} />
-          <AuditVerifyPanel campaignId={meta.id} pkg={pkg} />
+          <AuditVerifyPanel campaignId={meta.id} pkg={pkg} harmonize={a.harmonize ?? null} />
         </div>
       </Section>
     </Page>

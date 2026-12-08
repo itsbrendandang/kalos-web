@@ -282,16 +282,18 @@ export function NorParExplorer({
             </p>
           )}
         </div>
-      ) : computed && activeRanges.length >= 2 ? (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <LinkedPlot
-            title={`Operating space${activeOption ? ` (${activeOption.key})` : ""}`}
-            subtitle="Click NOR or PAR box to highlight covered runs in Raw Data Inspector"
-            xLabel={activeRanges[0].feature}
-            yLabel={activeRanges[1].feature}
-            points={runPoints}
-            boxes={boxes}
-          />
+      ) : computed && activeRanges.length >= 1 ? (
+        <div className={cn("grid gap-4", activeRanges.length >= 2 ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : "")}>
+          {activeRanges.length >= 2 ? (
+            <LinkedPlot
+              title={`Operating space${activeOption ? ` (${activeOption.key})` : ""}`}
+              subtitle="Click NOR or PAR box to highlight covered runs in Raw Data Inspector"
+              xLabel={activeRanges[0].feature}
+              yLabel={activeRanges[1].feature}
+              points={runPoints}
+              boxes={boxes}
+            />
+          ) : null}
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left font-mono text-caption tabular-nums">
               <thead>

@@ -13,8 +13,8 @@ Kalos web is the scientist-facing app for the [Kalos engine](https://github.com/
 You create a campaign and work it in repeating cycles: **Harmonize** (upload past runs, check the sheet, see the explored range), **Predict** (check how far the model can be trusted, review the proposed batch with its intervals), **Validate** (record measured results, compare them with the predictions, re-analyze), then export a data package with provenance.
 The engine does the modelling; this app presents it and keeps predicted and measured values apart.
 
-**Engine requirement:** this branch needs the engine APIs from [kalos-engine#164](https://github.com/itsbrendandang/kalos-engine/pull/164) (campaign setup, stages and gates, run bands recorded at start, re-analysis jobs, exports) or later.
-The trust-layer fields (proposal-coverage caveat, engine verdict, exploration labels, held-out grouping) come from a later engine change; every one is optional, and without them the app shows a fixed caveat and its own verdict rule.
+**Engine requirement:** this branch needs the engine APIs from [kalos-engine#164](https://github.com/itsbrendandang/kalos-engine/pull/164) (campaign setup, stages and gates, run bands recorded at start, re-analysis jobs, exports) or later, synced via `npm run sync:engine-contracts` into [`lib/generated/engine-contracts.ts`](lib/generated/engine-contracts.ts).
+The trust-layer and newer engine fields (proposal-coverage caveat, engine verdict, exploration labels, held-out grouping, prospective track record, records-only campaign search and isolated round review via `assist/review`, advisory `setup/suggestions`, `strain_summary`, and `slices_by_level`) are handled gracefully when present; without them the app falls back to a fixed caveat and its own verdict rule.
 
 Intended users (the product is not available to external users yet): process-development scientists running iterative media or process optimisation campaigns, and small teams that want a propose-measure-re-propose loop with an honest read on model reliability.
 
@@ -52,13 +52,18 @@ The recorded result and its correction were typed in by an end-to-end test, not 
 | Report and export: JSON data package and CSVs built only from engine outputs, with provenance hashes | IMPLEMENTED | `app/campaigns/[id]/report/page.tsx`, `lib/report-package.ts`, `__tests__/report-package.test.ts` |
 | Reliability verdict and uncertainty bands, measured never mixed with predicted | IMPLEMENTED | `lib/api.ts`, `lib/num.ts`, `__tests__/reliability-verdict.test.ts`, `__tests__/num.test.ts`, `__tests__/overview.test.ts` |
 | Trust layer: proposal-coverage caveat on every proposal interval, "not judged" verdict, exploration vs model-guided labels, refusals with reasons, held-out grouping | IMPLEMENTED (renders optional engine fields) | `lib/proposal-caveat.ts`, `lib/proposal-trust.ts`, `components/predict/trust-panel.tsx`, `__tests__/trust-caveat-guard.test.tsx`, `__tests__/trust-verdict.test.tsx` |
-| Charts (visx): reliability scorecard, parity, calibration, driver forest, batch interval strip, validation dumbbells, progress, scale ladder, stage-gate track | IMPLEMENTED | `components/viz/`, `lib/viz-data/`, `__tests__/viz-*.test.ts*`, `__tests__/design-guards.test.ts` |
+| Charts (visx): reliability scorecard, parity, calibration, driver forest, batch interval strip, 1D slice profiler, 2D response surfaces, recipe setpoint matrix, validation dumbbells, outcome distribution, correlation heatmap, run landscape, progress, scale ladder, stage-gate track | IMPLEMENTED | `components/viz/`, `lib/viz-data/`, `__tests__/viz-*.test.ts*`, `__tests__/design-guards.test.ts` |
 | Campaign setup before the first upload: target, maximize or minimize, unit, optional bounds (never wider than the data) and linear constraints, applied by the engine on upload and re-analysis | IMPLEMENTED | `components/setup/*`, `__tests__/setup-logic.test.ts`, `__tests__/harmonize-page.test.tsx` |
 | Sign-in with Better Auth (Google), TOTP second factor required, organizations and members | IMPLEMENTED | `lib/server/auth-config.mjs`, `lib/server/session.ts`, `__tests__/auth-session.test.ts`, `__tests__/session-context.test.ts` |
 | Authenticated engine proxy: exact route table with per-route scopes from the engine manifest, CSRF, tenant map, rate limits, body caps, per-request 60 s EdDSA engine token, audit line | IMPLEMENTED | `lib/server/engine-proxy.ts`, `lib/server/engine-routes.ts`, `lib/server/engine-token.ts`, `__tests__/engine-proxy.test.ts`, `__tests__/engine-routes.test.ts`, `__tests__/csrf.test.ts` |
 | Archive and unarchive campaigns (organization admin, second factor within 5 minutes) | IMPLEMENTED | `components/home/archive-dialog.tsx`, `lib/server/engine-proxy.ts`, `__tests__/home.test.ts` |
 | Security headers (CSP, HSTS, frame and content-type protections), production boot check, loopback dev server | IMPLEMENTED | `lib/security-headers.ts`, `lib/server/boot-check.ts`, `__tests__/security-headers.test.ts`, `__tests__/boot-check.test.ts` |
-| App shell: sidebar with campaign switcher and the cycle steps' engine state | IMPLEMENTED | `components/shell/app-shell.tsx`, `__tests__/app-shell.test.tsx` |
+| App shell: 224px collapsible sidebar, Search (`⌘K`) command dialog, borderless 52px titlebar with centered floating status pill and campaign switcher | IMPLEMENTED | `components/shell/app-shell.tsx`, `__tests__/app-shell.test.tsx` |
+| Engine contract sync: automated OpenAPI and per-route scope sync from a local engine checkout | IMPLEMENTED | `scripts/sync-engine-contracts.mjs`, `lib/generated/engine-contracts.ts`, `__tests__/engine-routes.test.ts` |
+| Assistant & isolated round review (`⌘K`): records-only campaign search, engine next step, and isolated round review | IMPLEMENTED | `components/shell/assistant-panel.tsx`, `components/shell/round-review-panel.tsx`, `lib/assist.ts`, `__tests__/assist-api.test.ts`, `__tests__/round-review-panel.test.tsx` |
+| Advisory setup suggestions: pre-upload column/target/feature role recommendations (`POST /api/campaigns/{id}/setup/suggestions`) | IMPLEMENTED | `components/setup/setup-suggestions-panel.tsx`, `app/campaigns/[id]/harmonize/page.tsx`, `__tests__/setup-suggestions.test.tsx` |
+| Prospective track record: round-by-round and per-run prediction vs measured hit-rate history | IMPLEMENTED | `components/validate/track-record-section.tsx`, `__tests__/track-record-section.test.tsx` |
+| Strain summary & level-sliced profiler: engine `strain_summary` and `slices_by_level` UI parity | IMPLEMENTED | `components/predict/strain-summary-section.tsx`, `lib/strain-summary.ts`, `lib/viz-data/slice-profiler.ts`, `__tests__/strain-summary.test.ts`, `__tests__/viz-slice-profiler.test.tsx` |
 | Scale-up readout (predict or refuse), and a per-campaign stage track backed by the engine's gate registry: a person records each go/no-go with a required note, the engine keeps every decision's history, and computed evidence sits beside the gate but never decides it | IMPLEMENTED (engine-backed; readout evidence is synthetic) | `app/scale-up/page.tsx`, `app/campaigns/[id]/scale-up/page.tsx`, `components/scale/*`, `lib/viz-data/stage-gate.ts`, `__tests__/viz-stage-gate.test.ts`, `__tests__/scale-readout.test.ts` |
 | Example data on the campaigns home (off by default) | EXPERIMENTAL | `lib/demo.ts`, `lib/mock/campaign.ts`, `components/home/demo-preview.tsx` |
 | Editable column confirmation (the one place to change the target after an upload), `data_type` row counts, stale-analysis handling, xlsx worksheet selector | IMPLEMENTED | `components/campaign/column-confirm.tsx`, `lib/setup-attempt.ts`, `lib/sheet-choice.ts`, `__tests__/setup-attempt.test.ts`, `__tests__/sheet-choice.test.ts`, `__tests__/xlsx-scan.test.ts` |
@@ -81,16 +86,16 @@ Design and threat model: [`docs/ENGINE_AUTH.md`](docs/ENGINE_AUTH.md) and [`docs
 
 ## What you can do
 
-The app has one left sidebar: a campaign switcher, the current campaign's Overview, its three numbered cycle steps with the engine's own stage state, Report and export, the campaign's Scale-up track, then All campaigns, Scale-up and Settings.
+The app uses a 224px collapsible left sidebar (`Primary` sections, `This campaign` steps with live proposal/job status, recent `Campaigns` with `+`, and workspace footer), a `Search ⌘K` command dialog for next steps, round review, and campaign record search, and a borderless 52px titlebar with an inline campaign switcher and centered floating status pill.
 See `docs/REDESIGN.md` for which engine capability backs each page.
 
 | Page | Route | What it does |
 | --- | --- | --- |
-| Campaigns | `/` | Every campaign with its measured best, model reliability, stage, latest gate decision and running job (one summary request); start a new one; archive and unarchive (organization admins, recent second factor) |
-| Overview | `/campaigns/[id]` | Where the campaign is, the engine's next action, measured best so far, model reliability |
-| 1 Harmonize | `/campaigns/[id]/harmonize` | Pick the prior-runs sheet, choose the target and the campaign setup (maximize or minimize, unit, optional bounds and linear constraints), upload it as a background job with progress, read the data check, the explored range and how the setup was applied |
-| 2 Predict | `/campaigns/[id]/predict` | Can the model be trusted (CV, calibration, promotion as reported), drivers, the proposed batch with intervals; start runs |
-| 3 Validate | `/campaigns/[id]/validate` | Runs in the lab, record and correct results, predicted vs measured, re-analyze and re-propose |
+| Campaigns | `/` | Every campaign as a feed row with its measured best, model reliability, stage, latest gate decision and running job (one summary request); start a new one; archive and unarchive (organization admins, recent second factor) |
+| Overview | `/campaigns/[id]` | Insights KPI cards, best-so-far trajectory hero chart, held-out parity and outcome distribution plots, cycle progress, and provenance |
+| 1 Harmonize | `/campaigns/[id]/harmonize` | Pick the prior-runs sheet, inspect advisory column/setup suggestions, choose the target and campaign setup (maximize or minimize, unit, optional bounds and linear constraints), upload it as a background job with progress, read the data check and explored range |
+| 2 Predict | `/campaigns/[id]/predict` | Can the model be trusted (CV, calibration, promotion as reported), drivers, strain summary, interactive 1D slice profiler and 2D response surfaces, proposed batch with intervals; start runs |
+| 3 Validate | `/campaigns/[id]/validate` | Runs in the lab, record and correct results, predicted vs measured comparison, prospective track record, re-analyze and re-propose |
 | Report | `/campaigns/[id]/report` | Download the data package (JSON) and CSVs, raw rows, result history with corrections, operating ranges or why they were not computed; print |
 | Scale-up track | `/campaigns/[id]/scale-up` | The campaign's current stage and its go/no-go gates, each decided and noted by a person, with the engine's evidence beside it; run a readout to link to a decision |
 | Scale-up | `/scale-up` | The predict-or-refuse scale-up readout, and links to each campaign's track |
@@ -155,10 +160,14 @@ To try the app with data, create a campaign and upload the engine repo's generat
 
 ## Proxy routes
 
-The proxy (`app/api/engine/[...path]/route.ts`, logic in `lib/server/engine-proxy.ts`) forwards only the routes in an exact method + path table (`lib/server/engine-routes.ts`): the multi-campaign API (`/api/campaigns`, a campaign's detail, analysis, runs and results, setup, stages and gates, exports, result history, operating ranges), the background jobs for uploads and re-analyses, the JSON scale-up readout, and the optional-providers list.
+The proxy (`app/api/engine/[...path]/route.ts`, logic in `lib/server/engine-proxy.ts`) forwards only the routes in an exact method + path table (`lib/server/engine-routes.ts`):
+- Multi-campaign API (`/api/campaigns`, campaign detail, analysis, runs and results, setup, stages and gates, exports, result history, operating ranges, prospective `/track-record` and `/track-record/runs`).
+- Read-scoped assistant and advisory setup endpoints (`GET /api/campaigns/{id}/search`, `POST /api/campaigns/{id}/setup/suggestions`, `GET /api/assist/next`, `GET /api/assist/index/status`, `GET /api/assist/review/roles`, and `POST /api/assist/review`). Free-text `POST /api/assist/ask` and `POST /api/assist/index/rebuild` remain unproxied.
+- Background jobs for uploads (`/api/campaigns/{id}/jobs`), re-analyses (`/api/campaigns/{id}/reanalyze/jobs`), job polling/cancel (`/api/jobs/{id}*`), the JSON scale-up readout (`POST /api/scale/readout.json`), and the optional-providers list (`GET /api/providers`).
+
 GET, POST, PUT and PATCH are used; anything not in the table is 404 (unknown path) or 405 (known path, other method).
 The legacy single-campaign routes (`/api/run`, `/api/latest`, `/api/campaign/*`), the demo simulators, the HTML scale readout and the synchronous upload and re-analysis routes were removed from the table once nothing called them.
-Each route declares the engine scopes it needs, taken from the engine's published per-route scope manifest (vendored as `__tests__/fixtures/engine-route-scopes.json` and checked by `__tests__/engine-routes.test.ts`), not derived from the HTTP method.
+Each route declares the engine scopes it needs, synced from the engine's published OpenAPI and per-route scope manifest (`npm run sync:engine-contracts`, stored in `__tests__/fixtures/engine-route-scopes.json` and `lib/generated/engine-contracts.ts`, and verified by `npm run check:engine-contracts` and `__tests__/engine-routes.test.ts`), not derived from the HTTP method.
 The engine URL comes only from `KALOS_ENGINE_URL`, never from the request; request and response headers are allow-listed (no `Set-Cookie` comes back).
 
 ## Security model
@@ -243,15 +252,15 @@ Each rule names the file that carries it.
 
 | Route | Source |
 | --- | --- |
-| `/`, `/campaigns/*` | Engine multi-campaign API (`/api/campaigns*`, `/api/jobs/*`). With demo mode on and no campaigns at all, `/` also shows a badged example preview from `lib/mock/campaign.ts`. |
+| `/`, `/campaigns/*` | Engine multi-campaign API (`/api/campaigns*`, `/api/jobs/*`, `/api/campaigns/{id}/track-record*`, `/api/campaigns/{id}/setup/suggestions`, `/api/campaigns/{id}/search`, `/api/assist/*`). With demo mode on and no campaigns at all, `/` also shows a badged example preview from `lib/mock/campaign.ts`. |
 | `/campaigns/[id]/scale-up` | Engine stage and gate registry (`/api/campaigns/{id}/stages`, `/gates`, `/gates/{gate}/history`). The current stage and each decision are recorded by a person; the software never advances a stage or decides a gate. |
 | `/scale-up` | Engine (`POST /api/scale/readout.json`). |
 | `/settings` | Engine (`/api/providers`, and the connection check). |
 
 ## Design system
 
-- Geist and Geist Mono, self-hosted with `next/font/local` (no Google Fonts requests, enforced by `__tests__/self-hosted-fonts.test.ts`).
-- Light first, with full dark mode.
+- **Newsreader** (editorial display serif headings via `font-serif`), **IBM Plex Sans** (UI, body, and tabular figures), and **IBM Plex Mono** (code/identifiers), all self-hosted with `next/font/local` (no Google Fonts requests, enforced by `__tests__/self-hosted-fonts.test.ts`).
+- Monochrome pure-white/grey light mode with pitch ink (`bg-ink text-ink-fg`) primary buttons, and cool-slate (`hue 256`) dark mode, with flat hairline-separated surfaces (zero box shadows), Insights KPI cards, and hover-highlighted campaign feed rows.
 - OKLCH tokens defined once in `app/globals.css`, exposed through Tailwind v4 `@theme inline`.
 - shadcn/ui primitives on Base UI in `components/ui/`, shared pieces in `components/kit/`.
 - Charts are visx SVG in `components/viz/charts/`, with pure data adapters in `lib/viz-data/` and numbers formatted through `lib/num.ts` (`components/viz/num.tsx` for display). Recharts and the earlier Tremor copies are gone, enforced by `__tests__/design-guards.test.ts`.
@@ -267,6 +276,12 @@ npm ci
 npm run lint
 npm run test
 npm run build
+```
+
+When syncing against a local `kalos-engine` checkout (defaulting to `KALOS_ENGINE_DIR` or `../kalos-engine`), regenerate or verify the vendored route scopes and TypeScript OpenAPI types with:
+
+```bash
+npm run sync:engine-contracts   # or `npm run check:engine-contracts`
 ```
 
 CI also runs `npm run test:auth-integration` (Better Auth against a temporary SQLite database and a fake Google). Pushes and pull requests that change only Markdown, `docs/` or `LICENSE` skip CI.
@@ -289,7 +304,8 @@ The app has not been independently reviewed; do not expose it publicly.
 
 ## Third-party
 
-- Geist and Geist Mono are licensed under the SIL Open Font License 1.1: [`app/fonts/GEIST-LICENSE.txt`](app/fonts/GEIST-LICENSE.txt).
+- Newsreader is licensed under the SIL Open Font License 1.1: [`app/fonts/NEWSREADER-LICENSE.txt`](app/fonts/NEWSREADER-LICENSE.txt).
+- IBM Plex Sans and IBM Plex Mono are licensed under the SIL Open Font License 1.1: [`app/fonts/IBMPLEX-LICENSE.txt`](app/fonts/IBMPLEX-LICENSE.txt).
 
 ## License
 

@@ -1,6 +1,6 @@
 # Kalos web design system
 
-Calm, light first, with full dark mode: a cool grey canvas, white cards and panels, hairline rules, big clear numbers, plain-language verdicts first, method details one click down.
+Monochrome light first with Resonant cool-slate dark mode: a pure white canvas, subtle `#fafafa` surfaces, hairline rules, monochrome ink primary actions, Insights KPI cards, big clear numbers, plain-language verdicts first, and method details one click down.
 Every value below is quoted from `app/globals.css`, which is the single source of truth.
 If this file and the CSS disagree, the CSS wins.
 
@@ -12,59 +12,59 @@ If this file and the CSS disagree, the CSS wins.
   Dark mode is a `dark` class on `<html>`, set before first paint by the inline script in `app/layout.tsx` and changed through `hooks/use-theme.ts`.
   It does not follow the OS media query directly, so every `dark:` utility follows the in-app choice (Light, Dark or System, set in Settings or the workspace menu).
 - `@theme inline` maps each token to a Tailwind utility (`bg-surface`, `bg-selected`, `bg-ink`, `text-ink-fg`, `text-fg-muted`, `border-border`, `bg-accent`, `text-good`, `bg-chart-3`).
-  The same block sets `--font-sans` and `--font-mono`.
+  The same block sets `--font-serif`, `--font-sans`, and `--font-mono`.
 - A second `@theme` block defines the type roles and zeroes the rest of the shadow scale.
 - `__tests__/contrast.test.ts` parses `app/globals.css` and checks WCAG contrast for every text and UI pair in both themes.
   Keep values as `oklch()` literals or `var()` references, and keep braces out of comments inside the token blocks.
-- Fonts are Geist (UI and text) and Geist Mono (code-like values only), self-hosted from `app/fonts/` with `next/font/local`.
-  Both are SIL OFL 1.1, see `app/fonts/GEIST-LICENSE.txt`.
+- Fonts are **Newsreader** (display headings via `font-serif`), **IBM Plex Sans** (UI, body, and tabular numbers), and **IBM Plex Mono** (code-like identifiers only), self-hosted from `app/fonts/` with `next/font/local`.
+  All three are SIL OFL 1.1; see `app/fonts/NEWSREADER-LICENSE.txt` and `app/fonts/IBMPLEX-LICENSE.txt`.
   `__tests__/self-hosted-fonts.test.ts` fails the build on any `next/font/google` use.
 
 ## Neutrals
 
-A cool grey canvas, white surfaces, soft ink text.
+Monochrome pure greys in light mode (`#ffffff` / `#fafafa` / `#0a0a0a`) and Resonant cool slate in dark mode (`hue 256`).
 
 | Token | Light | Dark | Role |
 | --- | --- | --- | --- |
-| `--bg` | `oklch(0.979 0 0)` | `oklch(0.17 0.006 270)` | Canvas: page and sidebar |
-| `--surface` | `oklch(1 0 0)` | `oklch(0.2 0.006 270)` | Top bar, cards, panels, popovers, inputs |
-| `--subtle` | `oklch(0.956 0.003 286)` | `oklch(0.235 0.007 270)` | Quiet fills: hover, table header |
-| `--selected` | `oklch(0.935 0.004 286)` | `oklch(0.27 0.008 270)` | The selected sidebar row |
-| `--border` | `oklch(0.935 0.004 286)` | `oklch(0.3 0.008 270)` | Hairline rules and card borders |
-| `--border-strong` | `oklch(0.884 0.008 286)` | `oklch(0.38 0.01 270)` | Emphasized dividers, hovered controls |
-| `--border-input` | `oklch(0.6 0.008 286)` | `oklch(0.56 0.01 270)` | Control boundaries (3:1 on every surface) |
-| `--fg` | `oklch(0.298 0.002 68)` | `oklch(0.95 0.005 90)` | Primary text |
-| `--fg-muted` | `oklch(0.499 0.013 286)` | `oklch(0.72 0.01 270)` | Secondary text (passes 4.5:1 on every surface, `--selected` included) |
+| `--bg` | `oklch(1 0 0)` | `oklch(0.215 0.013 256)` | Main canvas and titlebar |
+| `--surface` | `oklch(0.985 0 0)` | `oklch(0.238 0.014 256)` | Sidebar, KPI cards, panels, popovers |
+| `--subtle` | `oklch(0.965 0 0)` | `oklch(0.272 0.016 256)` | Quiet fills: hover, table header |
+| `--selected` | `oklch(0.935 0 0)` | `oklch(0.305 0.017 256)` | Selected sidebar row and active tab |
+| `--border` | `oklch(0.925 0 0)` | `oklch(0.32 0.015 256)` | Hairline rules and card borders |
+| `--border-strong` | `oklch(0.855 0 0)` | `oklch(0.41 0.016 256)` | Emphasized dividers, hovered controls |
+| `--border-input` | `oklch(0.57 0 0)` | `oklch(0.64 0.014 256)` | Control boundaries (3:1 on every surface) |
+| `--fg` | `oklch(0.145 0 0)` | `oklch(0.968 0.004 256)` | Primary text |
+| `--fg-muted` | `oklch(0.45 0 0)` | `oklch(0.79 0.012 256)` | Secondary text (passes 4.5:1 on every surface, `--selected` included) |
 
 ## Ink
 
-A dark fill (light in dark mode) for the active section pill in the top bar.
-It is navigation, never status and never data.
+Pitch monochrome ink (`#0a0a0a` in light mode, crisp cool-white in dark mode) used for primary buttons (`bg-ink text-ink-fg`), focus rings, and measured marks.
+It is never status.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `--ink` | `oklch(0.298 0.002 68)` | `oklch(0.95 0.005 90)` |
-| `--ink-fg` | `oklch(1 0 0)` | `oklch(0.17 0.006 270)` |
+| `--ink` | `oklch(0.145 0 0)` | `oklch(0.968 0.004 256)` |
+| `--ink-fg` | `oklch(1 0 0)` | `oklch(0.215 0.013 256)` |
 
 `--ink-fg` on `--ink` clears 4.5:1 and `--ink` clears 3:1 on `--bg` and `--surface` (`__tests__/contrast.test.ts`).
 
 ## Elevation
 
 None. Nothing casts a shadow: not cards, not menus, popovers, dialogs or the mobile sheet.
-The look is flat and quiet: separation comes from the step between the grey canvas and white surfaces, hairline borders and whitespace.
+The look is flat and quiet: separation comes from the step between the archival canvas and white surfaces, hairline borders, whitespace, and subtle tactile texture (`.canvas-grain` at 2.5% opacity and `.plot-dot-grid` inside chart viewports).
 Overlays are white surfaces with a hairline border (dialogs also dim the page behind them).
 
 ## Accent
 
-An indigo-violet, used for the primary action, links, focus, and the model's proposal.
+Clinical calibration blue, used for the primary action, links, focus, and the model's proposal.
 It is never used for status.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `--accent` | `oklch(0.48 0.16 285)` | `oklch(0.72 0.13 285)` |
-| `--accent-hover` | `oklch(0.43 0.16 285)` | `oklch(0.78 0.11 285)` |
-| `--accent-soft` | `oklch(0.95 0.024 285)` | `oklch(0.29 0.06 285)` |
-| `--accent-fg` | `oklch(1 0 0)` | `oklch(0.17 0.02 285)` |
+| `--accent` | `oklch(0.47 0.134 250)` | `oklch(0.73 0.13 245)` |
+| `--accent-hover` | `oklch(0.41 0.115 250)` | `oklch(0.79 0.11 245)` |
+| `--accent-soft` | `oklch(0.955 0.02 250)` | `oklch(0.27 0.05 245)` |
+| `--accent-fg` | `oklch(1 0 0)` | `oklch(0.145 0.015 250)` |
 | `--ring` | `var(--accent)` | `var(--accent)` |
 
 In dark mode the accent is a light fill on a dark page, so the label on it (`--accent-fg`) is dark ink.
@@ -77,9 +77,9 @@ Warn and bad surfaces are for things the user must act on.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `--good` / `--good-soft` | `oklch(0.5 0.12 150)` / `oklch(0.95 0.04 150)` | `oklch(0.76 0.13 150)` / `oklch(0.28 0.05 150)` |
-| `--warn` / `--warn-soft` | `oklch(0.52 0.11 70)` / `oklch(0.96 0.04 85)` | `oklch(0.8 0.12 75)` / `oklch(0.29 0.045 75)` |
-| `--bad` / `--bad-soft` | `oklch(0.52 0.17 25)` / `oklch(0.955 0.02 25)` | `oklch(0.72 0.15 25)` / `oklch(0.29 0.06 25)` |
+| `--good` / `--good-soft` | `oklch(0.48 0.12 155)` / `oklch(0.955 0.032 155)` | `oklch(0.76 0.13 155)` / `oklch(0.26 0.045 155)` |
+| `--warn` / `--warn-soft` | `oklch(0.48 0.13 42)` / `oklch(0.955 0.024 45)` | `oklch(0.76 0.125 45)` / `oklch(0.27 0.045 45)` |
+| `--bad` / `--bad-soft` | `oklch(0.49 0.17 25)` / `oklch(0.955 0.022 25)` | `oklch(0.73 0.15 25)` / `oklch(0.27 0.055 25)` |
 
 ## Chart tokens
 
@@ -91,12 +91,12 @@ Warn and bad surfaces are for things the user must act on.
 | `--chart-4` | `oklch(0.6 0.17 42)` | `oklch(0.7 0.15 42)` | Category 4 (vermillion) |
 | `--chart-5` | `oklch(0.6 0.11 235)` | `oklch(0.8 0.1 235)` | Category 5 (sky blue) |
 | `--chart-6` | `oklch(0.58 0.14 345)` | `oklch(0.75 0.12 345)` | Category 6 (reddish purple) |
-| `--chart-seq-1` | `oklch(0.93 0.03 285)` | `oklch(0.3 0.05 285)` | Lowest magnitude step |
-| `--chart-seq-2` | `oklch(0.82 0.07 285)` | `oklch(0.42 0.09 285)` | |
-| `--chart-seq-3` | `oklch(0.68 0.12 285)` | `oklch(0.56 0.12 285)` | |
-| `--chart-seq-4` | `oklch(0.53 0.15 285)` | `oklch(0.7 0.12 285)` | |
-| `--chart-seq-5` | `oklch(0.38 0.14 285)` | `oklch(0.86 0.07 285)` | Highest magnitude step |
-| `--chart-band` | `oklch(0.48 0.16 285 / 0.14)` | `oklch(0.72 0.13 285 / 0.2)` | Uncertainty band fill |
+| `--chart-seq-1` | `oklch(0.92 0.024 250)` | `oklch(0.28 0.045 245)` | Lowest magnitude step |
+| `--chart-seq-2` | `oklch(0.81 0.062 250)` | `oklch(0.41 0.085 245)` | |
+| `--chart-seq-3` | `oklch(0.67 0.11 250)` | `oklch(0.55 0.115 245)` | |
+| `--chart-seq-4` | `oklch(0.52 0.138 250)` | `oklch(0.7 0.125 245)` | |
+| `--chart-seq-5` | `oklch(0.38 0.105 250)` | `oklch(0.85 0.075 245)` | Highest magnitude step |
+| `--chart-band` | `oklch(0.47 0.148 250 / 0.13)` | `oklch(0.73 0.13 245 / 0.18)` | Uncertainty band fill |
 | `--chart-reference` | `var(--fg-muted)` | same | Best-so-far and baseline lines, dashed |
 | `--chart-predicted` | `var(--accent)` | same | Predicted values |
 | `--chart-measured` | `var(--fg)` | same | Measured values |
@@ -117,14 +117,14 @@ Predicted is `--chart-predicted`, measured is `--chart-measured`, and the two ar
 
 ## Type roles
 
-Geist for text and numbers.
-Numbers use `tabular-nums` (Geist has true tabular figures), not mono.
-Geist Mono, through `font-mono text-code`, is for code-like values only: ids and column keys.
+Newsreader (`font-serif`) for `text-display` editorial headings; IBM Plex Sans for UI, body text, and numbers.
+Numbers use `tabular-nums` (IBM Plex Sans has true tabular figures), not mono.
+IBM Plex Mono, through `font-mono text-code`, is for code-like values only: ids and column keys.
 
 | Role | Size / line height | Weight | Letter spacing |
 | --- | --- | --- | --- |
-| `text-display` | 32 / 38 | 600 | -0.015em |
-| `text-title` | 22 / 28 | 600 | -0.01em |
+| `text-display` | 34 / 40 | 500 | -0.025em |
+| `text-title` | 22 / 28 | 600 | -0.02em |
 | `text-heading` | 16 / 24 | 600 | none |
 | `text-body` | 14 / 22 | 400 | none |
 | `text-label` | 13 / 18 | 500 | none |
@@ -157,26 +157,18 @@ Binding spec: `VIZ_SPEC.md` (viz-research, kept outside the repo at `~/.kalos-de
 
 ## App frame
 
-- The frame (`components/shell/app-shell.tsx`):
-  - **Top bar**, 56px, `bg-surface` with a hairline bottom border (the `banner` landmark): the Kalos wordmark left,
-    the section pills centred (`Sections` navigation: Campaigns -> `/`, Scale-up -> `/scale-up`; the current one is
-    `bg-ink text-ink-fg rounded-full` with `aria-current="page"`, the others `text-fg-muted` with a `bg-subtle` hover),
-    then Settings and the workspace menu (theme, security, members, sign out) on the right.
-  - **Sidebar**, 256px, on the `--bg` canvas with a hairline right border (`Sidebar` complementary, `Primary`
-    navigation): the campaign switcher, then inside a campaign its Overview, the numbered
-    **1 Harmonize, 2 Predict, 3 Validate** steps with the engine's stage state, Report and the campaign's Scale-up
-    track; outside a campaign, recent campaigns. The current row is `bg-selected`; others are muted with a
-    `bg-subtle` hover.
-  - **The page**, on the canvas, max width 1120px.
-  - **Assistant slot**: `AppShell`'s `assistant` prop renders a 360px `bg-surface` column at `xl` widths, only inside
-    `/campaigns/[id]` (elsewhere it is dropped). `components/shell/assistant-panel.tsx` fills it: an
-    `<aside aria-label="Assistant">` with the engine guide's next step (`GET /api/assist/next`, no language model
-    needed) and a search over the campaign's own records (`GET /api/campaigns/{id}/search`), labelled as records,
-    never generated text. Free-text Ask is not offered: the proxy does not forward `POST /api/assist/ask`.
-  - On phones the top bar keeps the wordmark, a menu button and the workspace menu; the pills, Settings and the
-    sidebar move into a sheet.
-- The cycle motif is the numbered step badge (`components/kit/cycle-stepper.tsx`): filled ink with a check when done,
-  an accent ring when current, a hairline circle when upcoming. Never mark a step done without the engine's detail.
+- The frame (`components/shell/app-shell.tsx`, modeled after `tohmsc/resonant-community`):
+  - **Collapsible 224px (`w-56`) Sidebar** (`Sidebar` complementary, `bg-surface` with a hairline right border):
+    - Top header (`h-13`, 52px): Kalos radial dot-matrix emblem + `"Kalos"` wordmark and collapse button (`Collapse sidebar`).
+    - Inline `Search ⌘K` button (`Search and assistant`) when inside a campaign.
+    - Scrollable `Primary` navigation: global sections (`Campaigns`, `Scale-up`, `Settings` with mono campaign count), `This campaign` workflow steps (`Overview`, `Harmonize`, `Predict`, `Validate`, `Report`, `Scale-up` with live spinners and mono proposal count), and recent `Campaigns` list with `+` link.
+    - Footer: workspace identity + `<WorkspaceMenu side="right" />` (theme, security, members, sign out).
+  - **Borderless 52px (`h-13`) Titlebar** (`banner` landmark sitting directly on `--bg`):
+    - Left: mobile menu toggle (`md:hidden`), `Expand sidebar` button (when collapsed), and inline `CampaignSwitcher` dropdown inside a campaign.
+    - Center: Resonant floating rounded-full status pill showing live indicator dot, `Round N`, and compact next-action link.
+    - Right: quiet assistant toggle icon (`Toggle assistant`) inside `/campaigns/[id]`.
+  - **The page**, centered at `max-w-[1160px]` inside `<main>` with scroll containment. On mobile (`< md`), navigation moves into `MobileSheet`.
+  - **Search / Assistant dialog (`⌘K`)**: `AppShell`'s `assistant` prop renders a flat centered dialog (`rounded-xl border border-border bg-surface max-w-xl`, zero shadows or blur) inside `/campaigns/[id]`. `components/shell/assistant-panel.tsx` fills it with an `<aside aria-label="Assistant">` containing a close action, the engine guide's next step (`GET /api/assist/next`), round review, and record search (`GET /api/campaigns/{id}/search`).
 - Every engine number on a campaign surface carries a quiet `SourceLine` (`components/kit/source-line.tsx`):
   dataset, time, engine version, provenance hash; missing parts read n/a.
 - Long engine work uses `JobProgress` (engine-reported stages, for upload jobs) or `ElapsedProgress` (a timer and an
@@ -184,42 +176,29 @@ Binding spec: `VIZ_SPEC.md` (viz-research, kept outside the repo at `~/.kalos-de
 
 ## Layout
 
-- 8px grid.
-- Content max width is 1120px (`max-w-[1120px]` in `components/shell/app-shell.tsx`), with full width allowed for tables and charts.
-  Page padding is 32px on desktop and 16px on mobile.
+- 4px / 8px grid (`max-w-[1160px]` content stage in `components/shell/app-shell.tsx`), putting Insights KPI cards (`EvidenceRow`) and full-width scientific figures (`BestSoFarChart`, `ParityPlot`, `OutcomeDistribution`) first.
+  Page padding is 32px horizontal/vertical on desktop (`md:px-8 md:py-8`) and 16px/24px on mobile (`px-4 py-6`).
+- **Cards, Insights tiles & Chart viewports**: `CANVAS_CARD` in `components/ui/card.tsx`, `EvidenceRow` KPI tiles, and `ChartFrame`'s plot viewport use `rounded-xl border border-border bg-surface` (12px radius matching Resonant `.set-card`, zero shadow, zero `rounded-2xl`). Home's `CampaignList` uses Resonant-style hover-highlighted rows (`rounded-lg px-3 py-3 hover:bg-surface`).
 - **Semantic spacing tokens** (`@theme`, used for surfaces whose padding is part
   of the design language, not an accident): `--spacing-inset` 24px (an open
-  `Card`), `--spacing-panel` 20px (a bordered surface), `--spacing-stack` 16px
-  (the gap between stacked blocks), `--spacing-tight` 14px (a callout or tile).
+  `Card`), `--spacing-panel` 24px (a bordered surface), `--spacing-stack` 16px
+  (the gap between stacked blocks), `--spacing-tight` 16px (a callout or tile).
   Tailwind v4 exposes them as `p-inset` / `p-panel` / `gap-stack` / `p-tight`.
   `Card` takes a typed `padding` prop (`inset` | `panel` | `none`) so a surface
   sets its padding by name rather than restacking utilities. The raw 8px grid
   (`p-4`, `gap-2`) stays for one-off spacing.
-- **One card recipe**: `CANVAS_CARD` in `components/ui/card.tsx`
-  (`rounded-2xl` + `border-border` + `bg-surface`, no shadow), with `p-panel`
-  for padding. `Card` (bordered), `ChartFrame` in `components/viz/frame.tsx`
-  (unless `bare`), `kit/section.tsx`'s `Panel` (`<Card bordered padding="panel">`),
-  `NextCard`, the Overview evidence row and activity rows, and the Predict
-  proposal cards (`RecommendationCards`; the compared card swaps its border to
-  `border-accent`) all use it. Do not hand-roll another card; a card never
-  sits inside a card (pass `bare` to a chart inside one).
-  Boxes inside a page or a card (callouts, tables, job progress, gate panels)
-  stay `rounded-xl` with a hairline.
+- **Icons**: Lucide icons use a single uniform `strokeWidth={1.5}` and are omitted from text buttons (reserved for icon-only toggles, disclosures, and status tone marks).
 - **Tone marks are `size-4`** everywhere (`Callout`, `Verdict`), so status icons
   align across a page.
 - Numbers are `tabular-nums`; no `font-mono` for figures (mono is for ids only).
 - Type sizes come from the role tokens (`text-heading`, `text-caption`, ...), not
   arbitrary `text-[Npx]`.
-  `design-guards.test.ts` holds a burn-down ceiling on `text-[Npx]`, `uppercase`
+  `design-guards.test.ts` holds a burn-down ceiling on `text-[Npx]`, `uppercase`, `rounded-2xl` (ceiling 0),
   and the `shadow-{sm..xl}` scale: each count may only decrease, so
   a new violation fails the build.  Lower the ceiling as uses are removed.
-  `rounded-2xl` has a fixed ceiling equal to the sanctioned cards on the canvas (see Radius).
-- Radius: `rounded-lg` (8px) for controls, `rounded-xl` (12px) for panels and boxes inside a page,
-  `rounded-2xl` (16px) only for a **card on the canvas**: a top-level `bg-surface` card with `border-border`.
-  Tailwind's defaults are not overridden.
-  Pills (`rounded-full`) only for the top bar's section navigation and for status badges.
+- Radius: `rounded-lg` (8px) for controls, inputs, and feed rows; `rounded-xl` (12px) for cards, KPI tiles, and dialogs (no `rounded-2xl`).
 - Elevation: none (see Elevation). The shadow scale is set to `none` in `@theme`, rather than banned with `!important`, which would also kill `ring-*` focus rings.
-  `design-guards.test.ts` holds `rounded-2xl` to a fixed count and fails on any shadow utility or `box-shadow`.
+  `design-guards.test.ts` holds `rounded-2xl` to 0 and fails on any shadow utility or `box-shadow`.
 - Prefer hairline rules inside a card over nested boxes; never put a card inside a card.
 - Tables use right-aligned numerics with `tabular-nums`, 40px rows and a sticky header.
 - No horizontal page scroll at 390px.

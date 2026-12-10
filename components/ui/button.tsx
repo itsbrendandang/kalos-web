@@ -14,8 +14,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-accent text-accent-fg hover:bg-accent-hover",
-        outline: "border-border-strong bg-surface text-fg hover:bg-subtle",
+        default: "bg-ink text-ink-fg hover:opacity-90",
+        outline: "border-border-strong bg-bg text-fg hover:bg-surface",
         ghost: "text-fg hover:bg-subtle",
         secondary: "bg-subtle text-fg hover:bg-border",
         destructive: "border-bad bg-surface text-bad hover:bg-bad-soft",

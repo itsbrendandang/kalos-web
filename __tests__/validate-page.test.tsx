@@ -197,8 +197,8 @@ describe("Validate page", () => {
     expect(document.body.textContent).not.toMatch(/±/);
     expect(document.body.textContent).not.toMatch(/95%/);
     expect(document.body.textContent).not.toMatch(/reports no stages|does not report stages/);
-    // The stepper marks Validate as the page you are on, and links never use the old /campaign/* paths.
-    expect(screen.getByRole("link", { current: "step" }).getAttribute("href")).toBe(`/campaigns/${ID}/validate`);
+    // Validate heading is rendered, and links never use the old /campaign/* paths.
+    expect(screen.getByRole("heading", { name: "Validate", level: 1 })).toBeTruthy();
     for (const a of document.querySelectorAll("a[href]")) expect(a.getAttribute("href")).not.toMatch(/^\/campaign\//);
   });
 

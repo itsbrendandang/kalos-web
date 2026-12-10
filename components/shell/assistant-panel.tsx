@@ -16,6 +16,7 @@ import { ArrowRight, Search, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RoundReviewPanel } from "@/components/shell/round-review-panel";
 import { useAssistNext } from "@/hooks/use-assist";
+import { useCloseAssistant } from "@/components/shell/app-shell";
 import { useOptionalCampaignData } from "@/hooks/use-engine";
 import { assistActionHref, searchCampaign, SEARCH_MAX_QUERY, type SearchResult } from "@/lib/assist";
 import { errorMessage } from "@/lib/engine-error";
@@ -31,6 +32,7 @@ export function AssistantPanel() {
 
 function PanelBody({ campaignId }: { campaignId: string }) {
   const [reply, setReply] = useState<Reply | null>(null);
+  const close = useCloseAssistant();
 
   async function search(q: string) {
     setReply({ query: q, state: "loading" });
@@ -44,8 +46,18 @@ function PanelBody({ campaignId }: { campaignId: string }) {
 
   return (
     <aside aria-label="Assistant" className="flex min-h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center border-b border-border px-4">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
         <h2 className="text-label text-fg">Assistant</h2>
+        {close ? (
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close assistant"
+            className="grid size-7 place-items-center rounded-lg text-fg-muted hover:bg-subtle hover:text-fg"
+          >
+            <X className="size-4" strokeWidth={1.5} aria-hidden />
+          </button>
+        ) : null}
       </header>
       <div className="flex flex-1 flex-col gap-4 p-4">
         {/* Always mounted, so a new result is announced. */}
@@ -60,7 +72,7 @@ function PanelBody({ campaignId }: { campaignId: string }) {
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2 rounded-xl border border-border p-3">
+    <section aria-label={title} className="flex flex-col gap-2 rounded-lg border border-border p-3">
       <h3 className="text-caption font-medium text-fg-muted">{title}</h3>
       {children}
     </section>
@@ -73,7 +85,7 @@ function NextStep({ campaignId }: { campaignId: string }) {
 
   // An engine without the guide: say nothing rather than invent a step (the page's own next card still shows).
   if (next.unsupported) return null;
-  if (next.status === "loading" && !next.data) return <Skeleton className="h-32 w-full rounded-xl" />;
+  if (next.status === "loading" && !next.data) return <Skeleton className="h-32 w-full rounded-lg" />;
   if (!next.data) {
     return (
       <Box title="Next step">
@@ -103,10 +115,9 @@ function NextStep({ campaignId }: { campaignId: string }) {
       {href && !onTarget ? (
         <Link
           href={href}
-          className="mt-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-label text-accent-fg hover:bg-accent-hover"
+          className="mt-1 inline-flex h-9 items-center justify-center rounded-lg bg-accent px-3 text-label text-accent-fg hover:bg-accent-hover"
         >
           Go there
-          <ArrowRight className="size-4" aria-hidden />
         </Link>
       ) : null}
     </Box>
@@ -115,13 +126,13 @@ function NextStep({ campaignId }: { campaignId: string }) {
 
 function ReplyView({ reply, onClear }: { reply: Reply; onClear: () => void }) {
   return (
-    <section aria-label="Search results" className="rounded-xl border border-border bg-bg">
+    <section aria-label="Search results" className="rounded-lg border border-border bg-bg">
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <p className="min-w-0 flex-1 truncate text-caption text-fg-muted" title={reply.query}>
           {reply.query}
         </p>
         <button type="button" onClick={onClear} aria-label="Clear the search" className="rounded-md p-1 text-fg-muted hover:bg-subtle hover:text-fg">
-          <X className="size-4" aria-hidden />
+          <X className="size-4" strokeWidth={1.5} aria-hidden />
         </button>
       </div>
       <div className="flex flex-col gap-2 p-3">
@@ -162,8 +173,8 @@ function SearchBox({ busy, onSearch }: { busy: boolean; onSearch: (q: string) =>
   }
   return (
     <form role="search" onSubmit={submit} className="sticky bottom-0 border-t border-border bg-surface p-3">
-      <label className="flex items-center gap-2 rounded-xl border border-border-input bg-surface px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
-        <Search className="size-4 shrink-0 text-fg-muted" aria-hidden />
+      <label className="flex items-center gap-2 rounded-lg border border-border-input bg-surface px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+        <Search className="size-4 shrink-0 text-fg-muted" strokeWidth={1.5} aria-hidden />
         <span className="sr-only">Search this campaign</span>
         <input
           data-composer-input
@@ -179,7 +190,7 @@ function SearchBox({ busy, onSearch }: { busy: boolean; onSearch: (q: string) =>
           aria-label="Search"
           className="inline-flex size-7 items-center justify-center rounded-lg bg-ink text-ink-fg disabled:bg-subtle disabled:text-fg-muted"
         >
-          <ArrowRight className="size-4" aria-hidden />
+          <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
         </button>
       </label>
     </form>

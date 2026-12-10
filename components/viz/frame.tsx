@@ -7,7 +7,6 @@ import { ExampleBadge } from "@/components/ui/badge";
 import { ErrorState } from "@/components/ui/honest-state";
 import { InsufficientBlock, NotScoredBlock, RefusalBlock } from "@/components/viz/refusal";
 import { useWidth } from "@/components/viz/use-width";
-import { CANVAS_CARD } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export type VizState =
@@ -66,7 +65,7 @@ export function ChartFrame({
 }) {
   const { ref, width } = useWidth<HTMLDivElement>(fixedWidth);
   return (
-    <figure className={cn("flex min-w-0 flex-col gap-3", !bare && cn(CANVAS_CARD, "p-panel"), className)}>
+    <figure className={cn("flex min-w-0 flex-col gap-3", !bare && "border-t border-border pt-4", className)}>
       <figcaption className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span className="flex flex-wrap items-center gap-2 text-heading text-fg">
@@ -79,28 +78,30 @@ export function ChartFrame({
       </figcaption>
       {stale && state.kind === "ready" ? (
         <p className="flex items-center gap-2 rounded-lg bg-warn-soft px-3 py-2 text-caption text-fg">
-          <RefreshCw className="size-3.5 shrink-0 text-warn" aria-hidden />
+          <RefreshCw className="size-3.5 shrink-0 text-warn" strokeWidth={1.5} aria-hidden />
           {stale.text ?? `The analysis predates ${stale.nNew === 1 ? "1 recorded result" : `${stale.nNew} recorded results`}. Re-analyze to update.`}
         </p>
       ) : null}
-      <div ref={ref} className="relative flex min-w-0 flex-col">
-        {state.kind === "ready" ? (
-          width == null || width === 0 ? (
-            <div aria-hidden className="w-full animate-pulse rounded-lg bg-subtle motion-reduce:animate-none" style={{ height }} />
+      <div className={cn(state.kind === "ready" && "plot-dot-grid rounded-xl border border-border bg-surface p-4")}>
+        <div ref={ref} className="relative flex min-w-0 flex-col">
+          {state.kind === "ready" ? (
+            width == null || width === 0 ? (
+              <div aria-hidden className="w-full animate-pulse rounded-lg bg-subtle motion-reduce:animate-none" style={{ height }} />
+            ) : (
+              children(width)
+            )
+          ) : state.kind === "loading" ? (
+            <div role="status" aria-label="Loading chart" className="w-full animate-pulse rounded-lg bg-subtle motion-reduce:animate-none" style={{ height }} />
+          ) : state.kind === "error" ? (
+            <ErrorState title="Could not load this chart" description="The request failed. This is a connection problem, not a result." onRetry={state.onRetry} />
+          ) : state.kind === "refused" ? (
+            <RefusalBlock reasons={state.reasons} fix={state.fix} />
+          ) : state.kind === "not-scored" ? (
+            <NotScoredBlock reason={state.reason} />
           ) : (
-            children(width)
-          )
-        ) : state.kind === "loading" ? (
-          <div role="status" aria-label="Loading chart" className="w-full animate-pulse rounded-lg bg-subtle motion-reduce:animate-none" style={{ height }} />
-        ) : state.kind === "error" ? (
-          <ErrorState title="Could not load this chart" description="The request failed. This is a connection problem, not a result." onRetry={state.onRetry} />
-        ) : state.kind === "refused" ? (
-          <RefusalBlock reasons={state.reasons} fix={state.fix} />
-        ) : state.kind === "not-scored" ? (
-          <NotScoredBlock reason={state.reason} />
-        ) : (
-          <InsufficientBlock>{state.text}</InsufficientBlock>
-        )}
+            <InsufficientBlock>{state.text}</InsufficientBlock>
+          )}
+        </div>
       </div>
       {state.kind === "ready" && legend ? <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-muted">{legend}</div> : null}
       {state.kind === "ready" && description ? <p className="sr-only">{description}</p> : null}

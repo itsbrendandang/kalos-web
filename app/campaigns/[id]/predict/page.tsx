@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, FileWarning, Info } from "lucide-react";
+import { FileWarning, Info } from "lucide-react";
 import { engineBatch, targetIsNonNegative } from "@/components/campaign/plan-batch";
 import { ApproveDialog } from "@/components/campaign/plan/approve-dialog";
 import { Comparison } from "@/components/campaign/plan/comparison";
@@ -33,7 +33,6 @@ import { BandChoice, SetupRefusal } from "@/components/predict/band-choice";
 import { predictHeadline, setupNotes, trustTone, unitHint, type PredictAnalysis } from "@/components/predict/predict-view";
 import { TrustPanel } from "@/components/predict/trust-panel";
 import { Callout } from "@/components/kit/callout";
-import { CycleStepper } from "@/components/kit/cycle-stepper";
 import { Disclosure } from "@/components/kit/disclosure";
 import { PageHeader } from "@/components/kit/page-header";
 import { Section } from "@/components/kit/section";
@@ -49,7 +48,7 @@ import { SourceButton } from "@/components/viz/num";
 import { RefusalBlock } from "@/components/viz/refusal";
 import { useCampaign, useCampaignId, useEngineWrites, useLastRejection, useLatest } from "@/hooks/use-engine";
 import { incumbentLabel, proposalIncumbent, proposalRecipe, reliabilityVerdict, targetUnitOf, type Campaign } from "@/lib/api";
-import { campaignStage, cycleSteps, type CampaignStage } from "@/lib/campaign-stage";
+import { campaignStage } from "@/lib/campaign-stage";
 import { EXPLORATION_LABEL, batchTrustOf, modelRefusalOf } from "@/lib/proposal-trust";
 import { formatValue } from "@/lib/num";
 import { campaignHref } from "@/lib/routes";
@@ -116,7 +115,7 @@ export default function PredictPage() {
     const rejected = activeRejection(rejection, null);
     return (
       <Page>
-        <PredictHeader stage={stage} id={id} />
+        <PredictHeader />
         {rejected ? (
           <RejectedUpload rejection={rejected} id={id} />
         ) : (
@@ -140,14 +139,13 @@ export default function PredictPage() {
   // After a start the analysis no longer matches the campaign until it is re-analyzed on Validate, so the old batch is not offered again.
   const started = active != null && active.pending.length > 0 && active.analysis_in_sync !== true;
 
-  if (started) return <Started d={d} id={id} stage={stage} round={round} active={active} />;
+  if (started) return <Started d={d} id={id} round={round} active={active} />;
 
   return (
     <Batch
       key={`${d.campaign_generation}-${d.dataset}-${d.updated}`}
       d={d}
       id={id}
-      stage={stage}
       round={round}
       rejection={activeRejection(rejection, d.dataset)}
       onKeepPrevious={() => setRejection(null)}
@@ -160,25 +158,22 @@ function Page({ children }: { children: ReactNode }) {
   return <div className="@container flex flex-col gap-8">{children}</div>;
 }
 
-/** Title, the H/P/V stepper with Predict active, and the one primary action. */
-function PredictHeader({ stage, id, round, dataset, action }: { stage: CampaignStage; id: string; round?: number; dataset?: string; action?: ReactNode }) {
+/** Title and the one primary action. */
+function PredictHeader({ round, dataset, action }: { round?: number; dataset?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader
-        eyebrow={
-          dataset ? (
-            <>
-              Step 2 of 3 <span aria-hidden>·</span> <span className="font-mono text-code">{dataset}</span>
-            </>
-          ) : (
-            "Step 2 of 3"
-          )
-        }
-        title={round != null ? `Predict round ${round}` : "Predict"}
-        action={action ? <div className="hidden flex-col items-end gap-1 sm:flex">{action}</div> : undefined}
-      />
-      <CycleStepper steps={cycleSteps(stage, id)} round={stage.round} active="predict" />
-    </div>
+    <PageHeader
+      eyebrow={
+        dataset ? (
+          <>
+            Step 2 of 3 <span aria-hidden>·</span> <span className="font-mono text-code">{dataset}</span>
+          </>
+        ) : (
+          "Step 2 of 3"
+        )
+      }
+      title={round != null ? `Predict round ${round}` : "Predict"}
+      action={action ? <div className="hidden flex-col items-end gap-1 sm:flex">{action}</div> : undefined}
+    />
   );
 }
 
@@ -191,11 +186,11 @@ function PredictSkeleton() {
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-16 w-full rounded-xl" />
+          <Skeleton key={i} className="h-16 w-full rounded-lg" />
         ))}
       </div>
       <Skeleton className="h-6 w-80 max-w-full" />
-      <Skeleton className="h-64 w-full rounded-xl" />
+      <Skeleton className="h-64 w-full rounded-lg" />
       <div className="flex flex-col gap-2">
         <Skeleton className="h-5 w-44" />
         {Array.from({ length: 4 }).map((_, i) => (
@@ -209,8 +204,8 @@ function PredictSkeleton() {
 function RejectedUpload({ rejection, id }: { rejection: UploadRejection; id: string }) {
   const copy = rejectionCopy(rejection);
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-xl border border-border bg-surface p-panel">
-      <FileWarning className="mt-0.5 size-4 shrink-0 text-bad" aria-hidden />
+    <div role="alert" className="flex items-start gap-3 rounded-lg border border-border bg-surface p-panel">
+      <FileWarning className="mt-0.5 size-4 shrink-0 text-bad" strokeWidth={1.5} aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="text-label text-fg">{copy.title}</p>
         <p className="mt-1 text-body text-fg">{copy.body}</p>
@@ -227,18 +222,17 @@ function GoToValidate({ id, className }: { id: string; className?: string }) {
   return (
     <Link href={campaignHref(id, "validate")} className={buttonVariants({ className })}>
       Go to Validate
-      <ArrowRight />
     </Link>
   );
 }
 
 /** Runs from this batch are in flight: say so, point to Validate, and keep the evidence the batch was proposed on. */
-function Started({ d, id, stage, round, active }: { d: PredictAnalysis; id: string; stage: CampaignStage; round: number; active: ActiveCampaign }) {
+function Started({ d, id, round, active }: { d: PredictAnalysis; id: string; round: number; active: ActiveCampaign }) {
   const verdict = reliabilityVerdict(d);
   const awaiting = active.n_awaiting;
   return (
     <Page>
-      <PredictHeader stage={stage} id={id} round={round} dataset={d.dataset} action={<GoToValidate id={id} />} />
+      <PredictHeader round={round} dataset={d.dataset} action={<GoToValidate id={id} />} />
       <div className="flex flex-col gap-2">
         <Verdict tone={awaiting > 0 ? "neutral" : "good"}>{predictHeadline({ state: verdict.state, proposals: null, inFlight: awaiting, round })}</Verdict>
         <p className="max-w-[72ch] text-body text-fg-muted">
@@ -257,8 +251,10 @@ function Started({ d, id, stage, round, active }: { d: PredictAnalysis; id: stri
       >
         <StartedBatch d={d} active={active} />
       </Section>
-      <SliceDisclosure d={d} />
-      <SurfaceDisclosure d={d} />
+      <section aria-label="Model response views" className="grid min-w-0 gap-8 xl:grid-cols-2">
+        <SliceDisclosure d={d} defaultOpen />
+        <SurfaceDisclosure d={d} />
+      </section>
       <ProvenancePanel d={d} />
       <PredictSource d={d} />
     </Page>
@@ -268,7 +264,6 @@ function Started({ d, id, stage, round, active }: { d: PredictAnalysis; id: stri
 function Batch({
   d,
   id,
-  stage,
   round,
   rejection,
   onKeepPrevious,
@@ -276,7 +271,6 @@ function Batch({
 }: {
   d: PredictAnalysis;
   id: string;
-  stage: CampaignStage;
   round: number;
   rejection: UploadRejection | null;
   onKeepPrevious: () => void;
@@ -407,8 +401,6 @@ function Batch({
   return (
     <Page>
       <PredictHeader
-        stage={stage}
-        id={id}
         round={round}
         dataset={d.dataset}
         action={
@@ -557,8 +549,10 @@ function Batch({
         </p>
       </Section>
 
-      <SliceDisclosure d={d} rows={rows} />
-      <SurfaceDisclosure d={d} rows={rows} />
+      <section aria-label="Model response views" className="grid min-w-0 gap-8 xl:grid-cols-2">
+        <SliceDisclosure d={d} rows={rows} defaultOpen />
+        <SurfaceDisclosure d={d} rows={rows} />
+      </section>
       <ProvenancePanel d={d} />
       <PredictSource d={d} />
 
@@ -739,7 +733,7 @@ function DistanceDisclosure({ strip }: { strip: BatchStripModel }) {
 }
 
 /** The engine's 1D model slices (R2) and per-clone slices (`slices_by_level`), mounted only when opened. Absent on older analyses. */
-function SliceDisclosure({ d, rows = [] }: { d: PredictAnalysis; rows?: PlanRow[] }) {
+function SliceDisclosure({ d, rows = [], defaultOpen = false }: { d: PredictAnalysis; rows?: PlanRow[]; defaultOpen?: boolean }) {
   const proposals = useMemo(
     () =>
       rows.length
@@ -762,7 +756,7 @@ function SliceDisclosure({ d, rows = [] }: { d: PredictAnalysis; rows?: PlanRow[
     : "GP posterior mean and band, other inputs held at the incumbent";
 
   return (
-    <Disclosure summary="How the model responds to one input at a time" meta={activeData.state === "ready" ? "model prediction" : "not computed"}>
+    <Disclosure defaultOpen={defaultOpen} summary="How the model responds to one input at a time" meta={activeData.state === "ready" ? "model prediction" : "not computed"}>
       <div className="flex flex-col gap-4">
         {primaryGroup && (primaryGroup.levels.length > 0 || primaryGroup.skipped.length > 0) ? (
           <div className="flex flex-col gap-2">
@@ -819,7 +813,7 @@ function SliceDisclosure({ d, rows = [] }: { d: PredictAnalysis; rows?: PlanRow[
 }
 
 /** The response surface: a model prediction (mean and the engine's σ grid when sent), mounted only when opened. */
-function SurfaceDisclosure({ d, rows = [] }: { d: PredictAnalysis; rows?: PlanRow[] }) {
+function SurfaceDisclosure({ d, rows = [], defaultOpen = false }: { d: PredictAnalysis; rows?: PlanRow[]; defaultOpen?: boolean }) {
   const surface = useMemo(() => parseSurface(d.response_surface), [d.response_surface]);
   const points = useMemo(
     () =>
@@ -837,7 +831,7 @@ function SurfaceDisclosure({ d, rows = [] }: { d: PredictAnalysis; rows?: PlanRo
   const reason = typeof raw === "string" && raw ? raw : null;
   if (!surface && !reason) return null;
   return (
-    <Disclosure summary="How the model responds to two inputs" meta={surface ? "model prediction" : "not computed"}>
+    <Disclosure defaultOpen={defaultOpen} summary="How the model responds to two inputs" meta={surface ? "model prediction" : "not computed"}>
       <ResponseSurface2D
         surface={d.response_surface}
         target={targetName(d.target)}

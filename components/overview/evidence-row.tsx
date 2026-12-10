@@ -1,23 +1,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { BasisGlyph, Delta, Num, NumState, SourceButton } from "@/components/viz/num";
 import { cvGroupingText, cvTopKNote, reliabilityVerdict, targetUnitOf, type PopulatedResult } from "@/lib/api";
 import { formatCorr, formatValue } from "@/lib/num";
 import { bestTile, historyLabel, newerBest, nextTile, runsTile } from "@/lib/overview";
 import { sourceFromAnalysis, sourceFromCampaign } from "@/lib/source";
-import { CANVAS_CARD } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { bandName, markInterval, rangeText } from "@/lib/viz-data/progress-chart";
 import type { ActiveCampaign } from "@/lib/workbench";
 
 /**
- * The Overview's hero tiles (VIZ_SPEC 6): best measured (the only text-metric
- * number on the page), the next batch's predicted range (text-title, with the
- * engine's coverage), model reliability (verdict, rho with its CI, the
- * engine's floor) and run counts. Every tile has a source; whatever the
- * engine did not send reads n/a, never 0.
+ * The Overview's telemetry strip (VIZ_SPEC 6): best measured (the only
+ * text-metric number on the page), the next batch's predicted range
+ * (text-title, with the engine's coverage), model reliability (verdict, rho
+ * with its CI, the engine's floor) and run counts. Unboxed hairline grid.
  */
 export function EvidenceRow({
   campaign,
@@ -34,14 +31,14 @@ export function EvidenceRow({
   // The engine's target_unit (setup, then header); a campaign without an analysis falls back to its header.
   const unit = analysis ? targetUnitOf(analysis) : campaign ? targetUnitOf({ target: campaign.target }) : null;
   return (
-    <section aria-label="Evidence" className={cn(CANVAS_CARD, "grid sm:grid-cols-2 lg:grid-cols-4")}>
-      <Tile className="border-border max-lg:border-b sm:border-r">
+    <section aria-label="Evidence" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Tile>
         <BestTileView campaign={campaign} analysis={analysis} unit={unit} />
       </Tile>
-      <Tile className="border-border max-lg:border-b lg:border-r">
+      <Tile>
         <NextTileView campaign={campaign} analysis={analysis} failed={analysisFailed} unit={unit} href={predictHref} />
       </Tile>
-      <Tile className="border-border max-sm:border-b sm:border-r">
+      <Tile>
         <ReliabilityTile analysis={analysis} failed={analysisFailed} />
       </Tile>
       <Tile>
@@ -52,7 +49,7 @@ export function EvidenceRow({
 }
 
 function Tile({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("flex min-w-0 flex-col gap-1.5 p-panel", className)}>{children}</div>;
+  return <div className={cn("flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-surface p-4", className)}>{children}</div>;
 }
 
 function TileHead({ children, source }: { children: ReactNode; source?: ReactNode }) {
@@ -98,14 +95,13 @@ function BestTileView({ campaign, analysis, unit }: { campaign: ActiveCampaign |
           ? "No measured best reported yet."
           : t.reached
             ? t.reached.round === 0
-              ? `From the uploaded sheet, ${formatValue(t.reached.runs, { quantity: "count" }).text} measured rows.`
-              : `${historyLabel(t.reached.round)}, ${formatValue(t.reached.runs, { quantity: "count" }).text} measured rows in the model.`
-            : `${formatValue(campaign.n_base, { quantity: "count" }).text} measured rows in the model.`}
+              ? `Sheet, ${formatValue(t.reached.runs, { quantity: "count" }).text} measured`
+              : `${historyLabel(t.reached.round)}, ${formatValue(t.reached.runs, { quantity: "count" }).text} measured`
+            : `${formatValue(campaign.n_base, { quantity: "count" }).text} measured in model`}
       </p>
       {newer ? (
-        <p className="text-caption text-fg-muted">
-          Higher result recorded this round, not in the model until the next re-analysis:{" "}
-          <Num value={newer.value} basis="measured" unit={unit} size="body" glyph={false} /> (run {newer.runId.slice(0, 7)})
+        <p className="text-caption text-warn tabular-nums">
+          Newer round result: <Num value={newer.value} basis="measured" unit={unit} size="body" glyph={false} />
         </p>
       ) : null}
     </>
@@ -149,16 +145,11 @@ function NextTileView({
       </TileHead>
       <p className="text-title font-normal text-fg tabular-nums">{rangeText(t.lo, t.hi, unit, t.halfWidth)}</p>
       <p className="text-caption text-fg-muted tabular-nums">
-        {t.withIntervals ? `Across the ${t.n} ${t.n === 1 ? "recipe's" : "recipes'"} ${bandName(t.coverage)}s` : `Across ${t.n} predictions, no interval reported`}
+        {t.withIntervals ? `${t.n} ${t.n === 1 ? "recipe" : "recipes"} · ${bandName(t.coverage)}` : `${t.n} predictions, no interval reported`}
       </p>
       <p className="text-caption text-fg-muted tabular-nums">Top pick {top.text}</p>
-      <p className="text-caption text-fg-muted">
-        {t.kind === "proposed" ? "Proposed, not run." : "Started, awaiting the lab."}
-        {t.stale ? " From the previous analysis." : ""}
-      </p>
-      <Link href={href} className="mt-auto inline-flex w-fit items-center gap-1 pt-1 text-label text-accent hover:underline">
+      <Link href={href} className="mt-auto inline-flex w-fit items-center pt-1 text-label text-accent hover:underline">
         {t.kind === "proposed" ? "Review on Predict" : "See it on Predict"}
-        <ArrowRight className="size-3.5" aria-hidden />
       </Link>
     </>
   );
@@ -194,12 +185,12 @@ function ReliabilityTile({ analysis, failed }: { analysis: PopulatedResult | nul
       ) : null}
       <p className="text-caption text-fg-muted">
         {failed && !analysis
-          ? "Could not load the analysis. This is a connection problem, not a verdict."
+          ? "Could not load the analysis. This is a connection problem, not a result."
           : !verdict
             ? "Appears after the first analysis."
             : verdict.rho == null
               ? "Rank agreement on held-out runs could not be measured."
-              : `Rank agreement on held-out runs${cvGroupingText(analysis?.cv_grouping) ? `, ${cvGroupingText(analysis?.cv_grouping)}` : ""}; trust floor ${
+              : `Held-out runs${cvGroupingText(analysis?.cv_grouping) ? `, ${cvGroupingText(analysis?.cv_grouping)}` : ""}; floor ${
                   verdict.floor != null ? formatValue(verdict.floor, { quantity: "corr" }).text : "n/a"
                 }${verdict.state === "not-judged" ? ", not judged" : ""}.`}
       </p>
@@ -208,7 +199,6 @@ function ReliabilityTile({ analysis, failed }: { analysis: PopulatedResult | nul
           Top-k caught: <span className="text-fg">{cvTopKNote(analysis.cv_topk)}</span>
         </p>
       ) : null}
-      {analysis?.promotion ? <p className="text-caption text-fg-muted">Promotion check {analysis.promotion.passed ? "passed" : "not passed"} (reported, not enforced).</p> : null}
     </>
   );
 }
@@ -224,17 +214,17 @@ function RunsTileView({ campaign }: { campaign: ActiveCampaign | null }) {
       </TileHead>
       <p className="flex items-baseline gap-1.5 tabular-nums">
         <span className="text-title font-semibold text-fg">{count(t.inModel)}</span>
-        <span className="text-body text-fg-muted">measured in the model</span>
+        <span className="text-body text-fg-muted">in model</span>
       </p>
       <ul className="flex flex-col gap-0.5 text-caption text-fg-muted tabular-nums">
         <li>
-          <span className="text-fg">{count(t.recorded)}</span> recorded this round, not in the model yet
+          <span className="text-fg">{count(t.recorded)}</span> recorded this round
         </li>
         <li>
-          <span className="text-fg">{count(t.awaiting)}</span> awaiting a result
+          <span className="text-fg">{count(t.awaiting)}</span> awaiting lab result
         </li>
         <li>
-          <span className="text-fg">{count(t.fromUpload)}</span> from the uploaded sheet
+          <span className="text-fg">{count(t.fromUpload)}</span> from uploaded sheet
         </li>
       </ul>
     </>

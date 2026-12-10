@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * outline (hairline only).
  */
 const badgeVariants = cva(
-  "inline-flex h-6 w-fit shrink-0 items-center gap-1 rounded-full border px-2 text-caption font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3.5",
+  "inline-flex h-6 w-fit shrink-0 items-center gap-1 rounded-lg border px-2 text-caption font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3.5",
   {
     variants: {
       tone: {

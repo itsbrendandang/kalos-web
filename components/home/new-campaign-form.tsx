@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCampaigns } from "@/hooks/use-engine";
@@ -87,9 +87,8 @@ export function NewCampaignForm({
           className="sm:max-w-sm"
         />
         <Button type="submit" disabled={busy} className="sm:self-start">
-          {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+          {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" strokeWidth={1.5} aria-hidden /> : null}
           {busy ? "Creating..." : submitLabel}
-          {busy ? null : <ArrowRight aria-hidden />}
         </Button>
       </div>
       <p id={`${id}-hint`} role={error ? "alert" : undefined} className={cn("text-caption", error ? "text-bad" : "text-fg-muted")}>

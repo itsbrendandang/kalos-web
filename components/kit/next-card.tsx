@@ -1,8 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { CANVAS_CARD } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,7 +23,7 @@ export function NextCard({
   return (
     <section
       aria-label="Next step"
-      className={cn(CANVAS_CARD, "flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between", className)}
+      className={cn("flex flex-col gap-4 rounded-lg border-y border-border bg-surface px-4 py-4 sm:flex-row sm:items-center sm:justify-between", className)}
     >
       <div className="min-w-0">
         <p className="text-label text-accent">{eyebrow}</p>
@@ -34,7 +32,6 @@ export function NextCard({
       </div>
       <Link href={href} className={buttonVariants({ className: "shrink-0 self-start sm:self-center" })}>
         {action}
-        <ArrowRight />
       </Link>
     </section>
   );

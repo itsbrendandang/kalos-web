@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Search } from "lucide-react";
 import { ArchiveDialog, type ArchiveRequest } from "@/components/home/archive-dialog";
 import { ArchivedCampaigns } from "@/components/home/archived-campaigns";
 import { CampaignList } from "@/components/home/campaign-list";
@@ -11,6 +12,7 @@ import { NewCampaignForm } from "@/components/home/new-campaign-form";
 import { RenameDialog } from "@/components/home/rename-dialog";
 import { Disclosure } from "@/components/kit/disclosure";
 import { PageHeader } from "@/components/kit/page-header";
+import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/honest-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCampaigns } from "@/hooks/use-engine";
@@ -18,7 +20,6 @@ import type { CampaignMeta, CampaignSummaryRow } from "@/lib/api";
 import { DEMO_MODE } from "@/lib/demo";
 import { formatValue } from "@/lib/num";
 import { sortCampaigns } from "@/lib/home";
-import { ToolFinder } from "@/components/shell/tool-finder";
 
 /**
  * Campaigns home. The engine's campaign list decides what shows: while it
@@ -106,34 +107,77 @@ function CampaignsOverview({ list, stale, autoFocus }: { list: CampaignSummaryRo
   const campaigns = useCampaigns();
   const archive = useArchiveFlow();
   const [renaming, setRenaming] = useState<CampaignMeta | null>(null);
+  const [creating, setCreating] = useState(autoFocus);
+  const [prevAutoFocus, setPrevAutoFocus] = useState(autoFocus);
+  if (autoFocus !== prevAutoFocus) {
+    setPrevAutoFocus(autoFocus);
+    if (autoFocus) setCreating(true);
+  }
+  const [filter, setFilter] = useState("");
   const sorted = sortCampaigns(list);
+  const q = filter.trim().toLowerCase();
+  const visible = q
+    ? sorted.filter((c) => c.name.toLowerCase().includes(q) || (c.target ?? "").toLowerCase().includes(q))
+    : sorted;
+
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Campaigns"
         description="Each campaign improves one target, round by round: harmonize the runs you have, predict the next batch, validate it in your lab."
+        action={
+          <Button type="button" variant={creating ? "outline" : "default"} onClick={() => setCreating((v) => !v)}>
+            {creating ? "Close" : "New campaign"}
+          </Button>
+        }
       />
-      <ToolFinder />
-      <section aria-labelledby="new-title" className="flex flex-col gap-2">
-        <h2 id="new-title" className="text-heading text-fg">
-          New campaign
-        </h2>
-        <NewCampaignForm autoFocus={autoFocus} />
-      </section>
-      <section aria-labelledby="list-title" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="list-title" className="text-heading text-fg">
-            Your campaigns{" "}
-            <span className="text-fg-muted tabular-nums">
-              {campaigns.more ? `showing ${formatValue(sorted.length, { quantity: "count" }).text} of more` : formatValue(sorted.length, { quantity: "count" }).text}
-            </span>
+      {creating ? (
+        <section aria-labelledby="new-title" className="rounded-lg border border-border bg-surface p-6">
+          <h2 id="new-title" className="mb-4 text-heading text-fg">
+            New campaign
           </h2>
-          <p className="text-caption text-fg-muted">
-            {stale ? "Could not refresh the list just now (connection problem); showing the last answer." : "Most recently updated first."}
-            {campaigns.more ? " The engine has more campaigns than this page reads; the rest are not listed here." : ""}
-          </p>
+          <NewCampaignForm autoFocus />
+        </section>
+      ) : null}
+      <section aria-labelledby="list-title" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h2 id="list-title" className="text-heading text-fg">
+              Your campaigns{" "}
+              <span className="text-fg-muted tabular-nums">
+                {campaigns.more
+                  ? `showing ${formatValue(sorted.length, { quantity: "count" }).text} of more`
+                  : formatValue(sorted.length, { quantity: "count" }).text}
+              </span>
+            </h2>
+            <p className="text-caption text-fg-muted">
+              {stale ? "Could not refresh the list just now (connection problem); showing the last answer." : "Most recently updated first."}
+              {campaigns.more ? " The engine has more campaigns than this page reads; the rest are not listed here." : ""}
+            </p>
+          </div>
+          <label className="flex h-9 w-full items-center gap-2 rounded-lg border border-border-input bg-surface px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:w-64">
+            <Search className="size-4 shrink-0 text-fg-muted" strokeWidth={1.5} aria-hidden />
+            <span className="sr-only">Filter campaigns</span>
+            <input
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              aria-label="Filter campaigns"
+              placeholder="Filter by name or target"
+              className="min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-fg-muted"
+            />
+          </label>
         </div>
-        <CampaignList campaigns={sorted} onRename={setRenaming} onArchive={(c) => archive.ask(c, "archive")} />
+        {visible.length > 0 ? (
+          <CampaignList campaigns={visible} onRename={setRenaming} onArchive={(c) => archive.ask(c, "archive")} />
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-6 text-body text-fg-muted">
+            <span>No campaigns match &ldquo;{filter.trim()}&rdquo;.</span>
+            <Button type="button" variant="link" size="sm" onClick={() => setFilter("")}>
+              Clear filter
+            </Button>
+          </div>
+        )}
       </section>
       <div>
         <Disclosure summary="Archived campaigns">

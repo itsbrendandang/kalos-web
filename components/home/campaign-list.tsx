@@ -29,7 +29,7 @@ export function CampaignList({
   onArchive: (c: CampaignSummaryRow) => void;
 }) {
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+    <ul className="flex flex-col gap-0.5">
       {campaigns.map((c) => (
         <CampaignRow key={c.id} row={c} onRename={() => onRename(c)} onArchive={() => onArchive(c)} />
       ))}
@@ -42,17 +42,16 @@ const RELIABILITY_TONE: Record<string, Tone> = { reliable: "good", "not-yet": "w
 function CampaignRow({ row, onRename, onArchive }: { row: CampaignSummaryRow; onRename: () => void; onArchive: () => void }) {
   const v = summaryRowView(row);
   return (
-    <li className="relative flex flex-col gap-4 p-panel transition-colors hover:bg-subtle md:flex-row md:items-start md:gap-6">
+    <li className="relative flex flex-col gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-surface md:flex-row md:items-center md:gap-6">
       <div className="min-w-0 flex-1 pr-10 md:pr-0">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <Link href={campaignHref(row.id)} className="min-w-0 text-heading break-words text-fg after:absolute after:inset-0 after:content-['']">
             {row.name}
           </Link>
-          {row.is_default ? <Badge variant="outline">Default</Badge> : null}
-          {v.round != null ? <Badge tone="accent">Round {v.round}</Badge> : null}
           {!v.hasData ? <Badge variant="outline">No data yet</Badge> : null}
         </div>
         <p className="mt-1 text-caption break-words text-fg-muted">
+          {v.round != null ? `Round ${v.round} · ` : ""}
           {v.target ? (
             <>
               {v.goal === "minimize" ? "Minimize" : "Maximize"} <span className="font-mono text-code text-fg">{v.target}</span>
@@ -71,7 +70,7 @@ function CampaignRow({ row, onRename, onArchive }: { row: CampaignSummaryRow; on
           aria-label={`Actions for ${row.name}`}
           className="absolute top-3 right-3 z-10 grid size-8 shrink-0 place-items-center rounded-lg text-fg hover:bg-surface data-popup-open:bg-surface md:relative md:top-auto md:right-auto md:self-start"
         >
-          <MoreHorizontal className="size-4" aria-hidden />
+          <MoreHorizontal className="size-4" strokeWidth={1.5} aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem onClick={onRename}>

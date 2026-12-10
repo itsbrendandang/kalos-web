@@ -4,20 +4,30 @@ import "./globals.css";
 import { AuthFrame } from "@/components/auth/auth-frame";
 import { resolveSession } from "@/lib/server/session";
 
-// Geist (UI and text) and Geist Mono (code-like values only), SIL OFL 1.1,
-// self-hosted from app/fonts/ so the build never fetches a font. The files are
-// the vercel/geist-font v1.7.2 variable webfonts, renamed only - see DESIGN.md
-// "Fonts" for the blob hashes. Numbers use Geist with tabular-nums, not mono.
-const geist = localFont({
-  src: "./fonts/Geist-Variable.woff2",
-  variable: "--font-geist",
-  weight: "100 900",
+// Newsreader (editorial display headings), IBM Plex Sans (UI and tabular figures),
+// and IBM Plex Mono (code-like identifiers only), SIL OFL 1.1, self-hosted from
+// app/fonts/ so the build never fetches external fonts.
+const newsreader = localFont({
+  src: "./fonts/Newsreader-Variable.woff2",
+  variable: "--font-newsreader",
+  weight: "300 700",
   display: "swap",
 });
-const geistMono = localFont({
-  src: "./fonts/GeistMono-Variable.woff2",
-  variable: "--font-geist-mono",
-  weight: "100 900",
+const ibmPlexSans = localFont({
+  src: [
+    { path: "./fonts/IBMPlexSans-Regular.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/IBMPlexSans-Medium.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/IBMPlexSans-SemiBold.woff2", weight: "600", style: "normal" },
+  ],
+  variable: "--font-ibm-plex-sans",
+  display: "swap",
+});
+const ibmPlexMono = localFont({
+  src: [
+    { path: "./fonts/IBMPlexMono-Regular.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/IBMPlexMono-Medium.woff2", weight: "500", style: "normal" },
+  ],
+  variable: "--font-ibm-plex-mono",
   display: "swap",
 });
 
@@ -40,7 +50,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html
       lang="en"
-      className={`${geist.variable} ${geistMono.variable} antialiased`}
+      className={`${newsreader.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} antialiased`}
       suppressHydrationWarning
     >
       <head>

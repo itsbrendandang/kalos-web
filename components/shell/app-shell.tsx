@@ -2,12 +2,29 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ChevronsUpDown, FileText, FolderOpen, LayoutDashboard, Loader2, Menu, Milestone, Plus, Settings, X, type LucideIcon } from "lucide-react";
-import { StepBadge } from "@/components/kit/cycle-stepper";
+import {
+  ChevronsUpDown,
+  FileText,
+  FlaskConical,
+  FolderOpen,
+  LayoutDashboard,
+  Loader2,
+  Menu,
+  Milestone,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRight,
+  Plus,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { WorkspaceMenu } from "@/components/shell/workspace-menu";
-import { ScienceGuide } from "@/components/shell/science-guide";
 import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,34 +39,113 @@ import { EmptyState, ErrorState } from "@/components/ui/honest-state";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { CampaignsProvider, EngineDataProvider, isNotFound, useCampaigns, useOptionalCampaignData } from "@/hooks/use-engine";
 import { isJobActive } from "@/lib/api";
-import { campaignStage, cycleSteps } from "@/lib/campaign-stage";
+import { campaignStage } from "@/lib/campaign-stage";
 import { HOME_ROUTE, SCALE_UP_ROUTE, SETTINGS_ROUTE, campaignHref, parseCampaignPath, sectionFor, type CampaignPage, type RouteItem, type SectionKey } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 const MAIN_ID = "main";
+const SIDEBAR_STORAGE_KEY = "kalos.sidebar.collapsed";
 
-/** The section pills in the top bar. Settings sits on the right, beside the workspace menu. */
+type ShellContextValue = {
+  sidebarCollapsed: boolean;
+  closeAssistant: (() => void) | null;
+};
+
+const ShellContext = createContext<ShellContextValue>({
+  sidebarCollapsed: false,
+  closeAssistant: null,
+});
+
+/** Whether the desktop sidebar is collapsed. Defaults to false outside AppShell. */
+export function useSidebarCollapsed(): boolean {
+  return useContext(ShellContext).sidebarCollapsed;
+}
+
+/** Closes the assistant command dialog when mounted inside AppShell, or null elsewhere. */
+export function useCloseAssistant(): (() => void) | null {
+  return useContext(ShellContext).closeAssistant;
+}
+
+function createStoredFlag(key: string) {
+  const listeners = new Set<() => void>();
+  let mem = false;
+  const storage = () => {
+    try {
+      return typeof window !== "undefined" && window.localStorage && typeof window.localStorage.getItem === "function"
+        ? window.localStorage
+        : null;
+    } catch {
+      return null;
+    }
+  };
+  const read = () => {
+    const s = storage();
+    if (!s) return mem;
+    try {
+      return s.getItem(key) === "1";
+    } catch {
+      return mem;
+    }
+  };
+  const write = (next: boolean) => {
+    mem = next;
+    const s = storage();
+    if (s) {
+      try {
+        s.setItem(key, next ? "1" : "0");
+      } catch {
+        // Storage blocked (private mode): ignore and still notify in-memory listeners.
+      }
+    }
+    listeners.forEach((l) => l());
+  };
+  const subscribe = (onChange: () => void) => {
+    listeners.add(onChange);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === key) onChange();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      listeners.delete(onChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  };
+  return { read, write, subscribe };
+}
+
+const sidebarFlag = createStoredFlag(SIDEBAR_STORAGE_KEY);
+
+function useStoredFlag(flag: ReturnType<typeof createStoredFlag>): [boolean, (next: boolean) => void] {
+  const value = useSyncExternalStore(flag.subscribe, flag.read, () => false);
+  return [value, flag.write];
+}
+
 const SECTIONS = [
-  { key: "campaigns", route: HOME_ROUTE },
-  { key: "scale-up", route: SCALE_UP_ROUTE },
-] as const satisfies readonly { key: SectionKey; route: RouteItem }[];
+  { key: "campaigns", route: HOME_ROUTE, icon: LayoutDashboard },
+  { key: "scale-up", route: SCALE_UP_ROUTE, icon: Milestone },
+  { key: "settings", route: SETTINGS_ROUTE, icon: Settings },
+] as const satisfies readonly { key: SectionKey; route: RouteItem; icon: LucideIcon }[];
+
+const CAMPAIGN_TABS: readonly { key: CampaignPage; label: string; icon: LucideIcon }[] = [
+  { key: "", label: "Overview", icon: LayoutDashboard },
+  { key: "harmonize", label: "Harmonize", icon: SlidersHorizontal },
+  { key: "predict", label: "Predict", icon: Sparkles },
+  { key: "validate", label: "Validate", icon: FlaskConical },
+  { key: "report", label: "Report", icon: FileText },
+  { key: "scale-up", label: "Scale-up", icon: Milestone },
+];
 
 /**
- * The app frame: a top bar (brand, the section pills, Settings and the
- * workspace menu), a grey sidebar (campaign switcher, the campaign's
- * Harmonize / Predict / Validate steps with their engine state, Report and
- * the campaign's Scale-up track, or recent campaigns outside one), the page,
- * and inside /campaigns/[id] a slot for the assistant panel at xl widths. On
- * phones the sidebar and the pills move into a sheet.
- * Mounts what every page shares: the campaign list, and - inside
- * /campaigns/[id] - that campaign's engine data, keyed by id so switching
- * campaigns never shows the previous one's numbers.
+ * The app frame modeled after Resonant's native desktop shell: a 224px
+ * collapsible left sidebar (wordmark, Search ⌘K trigger, primary navigation,
+ * campaign steps, recent campaigns, workspace footer) beside a seamless 52px
+ * titlebar with a centered floating status pill and the main column.
  */
 export function AppShell({ children, assistant }: { children: ReactNode; assistant?: ReactNode }) {
   const pathname = usePathname() ?? "/";
   const inCampaign = parseCampaignPath(pathname);
   const frame = (
-    <Frame pathname={pathname} assistant={inCampaign ? assistant : null}>
+    <Frame pathname={pathname} inCampaign={inCampaign} assistant={inCampaign ? assistant : null}>
       {children}
     </Frame>
   );
@@ -68,44 +164,96 @@ export function AppShell({ children, assistant }: { children: ReactNode; assista
   );
 }
 
-// Only <main> and the assistant column scroll. Both are `relative` so absolutely positioned descendants (every
-// sr-only label) are contained and clipped by them; otherwise those escape to the page, make the document taller
-// than the screen, and scrollIntoView (Validate's #record, #track-record) scrolls the window and pushes the top bar
-// off screen. overflow-clip on the frame keeps it from becoming a scroll container itself.
-function Frame({ pathname, assistant, children }: { pathname: string; assistant: ReactNode; children: ReactNode }) {
+// Only <main> scrolls inside the viewport frame so document height stays locked
+// to 100dvh and scrollIntoView targets never push the titlebar off screen.
+function Frame({
+  pathname,
+  inCampaign,
+  assistant,
+  children,
+}: {
+  pathname: string;
+  inCampaign: { id: string; page: CampaignPage } | null;
+  assistant: ReactNode;
+  children: ReactNode;
+}) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useStoredFlag(sidebarFlag);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const hasAssistant = Boolean(assistant);
+  const closeAssistant = hasAssistant ? () => setAssistantOpen(false) : null;
+
+  useEffect(() => {
+    if (!hasAssistant) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setAssistantOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hasAssistant]);
+
   return (
-    <div className="flex h-dvh flex-col overflow-clip bg-bg print:block print:h-auto print:overflow-visible">
-      <a
-        href={`#${MAIN_ID}`}
-        className="sr-only z-50 rounded-md bg-surface px-3 py-2 text-label text-fg focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-      >
-        Skip to content
-      </a>
-      <TopBar pathname={pathname} onOpenSheet={() => setSheetOpen(true)} />
-      <div className="flex min-h-0 flex-1 overflow-clip print:block print:overflow-visible">
-        <aside aria-label="Sidebar" className="hidden w-64 shrink-0 flex-col border-r border-border bg-bg md:flex print:hidden">
-          <SidebarContent pathname={pathname} />
-        </aside>
-        <main id={MAIN_ID} tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible">
-          <div className="mx-auto w-full max-w-[1120px] px-4 py-6 md:px-8 md:py-8 print:max-w-none print:p-0">
-            <CampaignGate><ScienceGuide pathname={pathname} />{children}</CampaignGate>
-          </div>
-        </main>
-        {/*
-         * Assistant panel slot (DESIGN.md "App frame"): only inside
-         * /campaigns/[id] (AppShell passes null elsewhere) and only at xl
-         * widths. The panel itself brings its own landmark and content; the
-         * frame only gives it a 360px surface column. Nothing is passed yet.
-         */}
-        {assistant ? (
-          <div data-slot="assistant" className="relative hidden w-[360px] shrink-0 flex-col overflow-y-auto border-l border-border bg-surface xl:flex print:hidden">
-            {assistant}
-          </div>
+    <ShellContext.Provider value={{ sidebarCollapsed, closeAssistant }}>
+      <div className="relative flex h-dvh overflow-clip bg-bg print:block print:h-auto print:overflow-visible">
+        <a
+          href={`#${MAIN_ID}`}
+          className="sr-only z-50 rounded-lg bg-surface px-3 py-2 text-label text-fg focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        >
+          Skip to content
+        </a>
+
+        {!sidebarCollapsed ? (
+          <aside aria-label="Sidebar" className="hidden w-56 shrink-0 flex-col border-r border-border bg-surface md:flex print:hidden">
+            <SidebarContent
+              pathname={pathname}
+              inCampaign={inCampaign}
+              hasAssistant={hasAssistant}
+              assistantOpen={assistantOpen}
+              onToggleAssistant={() => setAssistantOpen((open) => !open)}
+              onCollapseSidebar={() => setSidebarCollapsed(true)}
+            />
+          </aside>
         ) : null}
+
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg print:block print:overflow-visible">
+          <TitleBar
+            inCampaign={inCampaign}
+            sidebarCollapsed={sidebarCollapsed}
+            onExpandSidebar={() => setSidebarCollapsed(false)}
+            onOpenSheet={() => setSheetOpen(true)}
+            hasAssistant={hasAssistant}
+            assistantOpen={assistantOpen}
+            onToggleAssistant={() => setAssistantOpen((open) => !open)}
+          />
+          <main id={MAIN_ID} tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible">
+            <div className="mx-auto w-full max-w-[1160px] px-4 py-6 md:px-8 md:py-8 print:max-w-none print:p-0">
+              <CampaignGate>{children}</CampaignGate>
+            </div>
+          </main>
+        </div>
+
+        {assistant && assistantOpen ? (
+          <Dialog.Root open onOpenChange={(open) => !open && setAssistantOpen(false)}>
+            <Dialog.Portal>
+              <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/25 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 dark:bg-black/60" />
+              <Dialog.Popup
+                id="assistant-panel"
+                data-slot="assistant"
+                aria-label="Assistant"
+                className="fixed top-16 left-1/2 z-50 flex max-h-[80dvh] w-[92vw] max-w-xl -translate-x-1/2 flex-col overflow-y-auto rounded-xl border border-border bg-surface"
+              >
+                {assistant}
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        ) : null}
+
+        <MobileSheet open={sheetOpen} onOpenChange={setSheetOpen} pathname={pathname} inCampaign={inCampaign} />
       </div>
-      <MobileSheet open={sheetOpen} onOpenChange={setSheetOpen} pathname={pathname} />
-    </div>
+    </ShellContext.Provider>
   );
 }
 
@@ -133,198 +281,317 @@ function CampaignGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function Brand() {
+/** Radial 9-dot scientific mark echoing Resonant's geometric brand emblem. */
+function BrandMark() {
   return (
-    <Link href="/" aria-label="Kalos, all campaigns" className="flex items-center rounded-lg px-1.5 py-1">
-      <span className="text-title font-normal tracking-tight whitespace-nowrap text-fg">Kalos</span>
-    </Link>
+    <svg viewBox="0 0 18 18" className="size-4 shrink-0 text-fg" fill="currentColor" aria-hidden>
+      <circle cx="9" cy="9" r="1.35" />
+      <circle cx="9" cy="3.2" r="1.15" />
+      <circle cx="14.8" cy="9" r="1.15" />
+      <circle cx="9" cy="14.8" r="1.15" />
+      <circle cx="3.2" cy="9" r="1.15" />
+      <circle cx="13.1" cy="4.9" r="1" opacity="0.65" />
+      <circle cx="13.1" cy="13.1" r="1" opacity="0.65" />
+      <circle cx="4.9" cy="13.1" r="1" opacity="0.65" />
+      <circle cx="4.9" cy="4.9" r="1" opacity="0.65" />
+    </svg>
   );
 }
 
-/** The top bar: brand left, section pills centred (desktop), Settings and the workspace menu right. On phones, a menu button opens the sheet. */
-function TopBar({ pathname, onOpenSheet }: { pathname: string; onOpenSheet: () => void }) {
+function SidebarContent({
+  pathname,
+  inCampaign,
+  hasAssistant,
+  assistantOpen,
+  onToggleAssistant,
+  onCollapseSidebar,
+}: {
+  pathname: string;
+  inCampaign: { id: string; page: CampaignPage } | null;
+  hasAssistant: boolean;
+  assistantOpen: boolean;
+  onToggleAssistant: () => void;
+  onCollapseSidebar: () => void;
+}) {
   const section = sectionFor(pathname);
+  const campaigns = useCampaigns();
+  const data = useOptionalCampaignData();
+  const uploading = data ? isJobActive(data.upload.job) : false;
+  const reanalyzing = Boolean(data?.reanalysis.running);
+  const proposalCount = data?.latest.data?.has_data && Array.isArray(data.latest.data.proposals) ? data.latest.data.proposals.length : null;
+  const list = (campaigns.data ?? []).slice().sort((a, b) => b.updated_at - a.updated_at).slice(0, 6);
+  const totalCount = campaigns.data ? campaigns.data.length : null;
+
   return (
-    <header className="relative flex h-14 shrink-0 items-center gap-1 border-b border-border bg-surface px-2 md:px-4 print:hidden">
-      <button type="button" onClick={onOpenSheet} aria-label="Open navigation" className="grid size-9 place-items-center rounded-lg text-fg hover:bg-subtle md:hidden">
-        <Menu className="size-5" aria-hidden />
-      </button>
-      <Brand />
-      <nav aria-label="Sections" className="absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block">
-        <SectionPills section={section} />
+    <>
+      <div className="flex h-13 shrink-0 items-center justify-between px-3">
+        <Link href="/" aria-label="Kalos, all campaigns" className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-selected">
+          <BrandMark />
+          <span className="text-label font-semibold tracking-tight text-fg">Kalos</span>
+        </Link>
+        <button
+          type="button"
+          onClick={onCollapseSidebar}
+          aria-label="Collapse sidebar"
+          className="grid size-7 place-items-center rounded-lg text-fg-muted hover:bg-selected hover:text-fg"
+        >
+          <PanelLeftClose className="size-4" strokeWidth={1.5} aria-hidden />
+        </button>
+      </div>
+
+      {hasAssistant ? (
+        <div className="px-3 pb-3">
+          <button
+            type="button"
+            onClick={onToggleAssistant}
+            aria-label="Search and assistant"
+            aria-expanded={assistantOpen}
+            aria-controls="assistant-panel"
+            className={cn(
+              "flex h-8 w-full items-center gap-2 rounded-lg border border-border bg-bg px-2 text-label text-fg-muted transition-colors hover:border-border-strong hover:text-fg",
+              assistantOpen && "border-border-strong text-fg",
+            )}
+          >
+            <Search className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
+            <span className="flex-1 text-left">Search</span>
+            <kbd className="rounded border border-border px-1 py-0.5 font-mono text-caption text-fg-muted">⌘K</kbd>
+          </button>
+        </div>
+      ) : null}
+
+      <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 pb-3">
+        <div className="flex flex-col gap-0.5">
+          {SECTIONS.map(({ key, route, icon: Icon }) => {
+            const active = !inCampaign && key === section;
+            return (
+              <Link
+                key={key}
+                href={route.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex h-8 items-center gap-2 rounded-lg px-2 text-label",
+                  active ? "bg-selected font-medium text-fg" : "text-fg-muted hover:bg-selected hover:text-fg",
+                )}
+              >
+                <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{route.label}</span>
+                {key === "campaigns" && totalCount != null ? (
+                  <span className="font-mono text-caption text-fg-muted tabular-nums">{totalCount}</span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </div>
+
+        {inCampaign ? (
+          <div className="mt-4">
+            <p className="px-2 pb-1 font-mono text-caption text-fg-muted">This campaign</p>
+            <div className="flex flex-col gap-0.5">
+              {CAMPAIGN_TABS.map(({ key, label, icon: Icon }) => {
+                const active = inCampaign.page === key;
+                const busy = (key === "harmonize" && uploading) || (key === "validate" && reanalyzing);
+                return (
+                  <Link
+                    key={key || "overview"}
+                    href={campaignHref(inCampaign.id, key)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-8 items-center gap-2 rounded-lg px-2 text-label",
+                      active ? "bg-selected font-medium text-fg" : "text-fg-muted hover:bg-selected hover:text-fg",
+                    )}
+                  >
+                    {busy ? (
+                      <Loader2 className="size-4 shrink-0 animate-spin text-accent motion-reduce:animate-none" strokeWidth={1.5} aria-hidden />
+                    ) : (
+                      <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    {key === "predict" && proposalCount != null ? (
+                      <span className="font-mono text-caption text-fg-muted tabular-nums">{proposalCount}</span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mt-4">
+          <div className="flex items-center justify-between px-2 pb-1">
+            <p className="font-mono text-caption text-fg-muted">Campaigns</p>
+            <Link
+              href="/?new=1"
+              aria-label="New campaign"
+              className="grid size-5 place-items-center rounded text-fg-muted hover:bg-selected hover:text-fg"
+            >
+              <Plus className="size-3.5" strokeWidth={1.5} aria-hidden />
+            </Link>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            {list.map((c) => {
+              const active = c.id === inCampaign?.id;
+              const initial = c.name.trim().charAt(0) || "C";
+              return (
+                <Link
+                  key={c.id}
+                  href={campaignHref(c.id)}
+                  className={cn(
+                    "flex h-8 items-center gap-2 rounded-lg px-2 text-label",
+                    active ? "bg-selected font-medium text-fg" : "text-fg-muted hover:bg-selected hover:text-fg",
+                  )}
+                >
+                  <span className="grid size-4 shrink-0 place-items-center rounded bg-subtle text-caption font-medium text-fg" aria-hidden>
+                    {initial}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
       </nav>
-      <span className="flex-1" />
-      <Link
-        href={SETTINGS_ROUTE.href}
-        aria-current={section === "settings" ? "page" : undefined}
-        className={cn(
-          "hidden h-9 items-center gap-2 rounded-lg px-2.5 text-label md:inline-flex",
-          section === "settings" ? "bg-selected text-fg" : "text-fg-muted hover:bg-subtle hover:text-fg",
-        )}
-      >
-        <Settings className="size-4" aria-hidden />
-        {SETTINGS_ROUTE.label}
-      </Link>
-      <WorkspaceMenu side="bottom" />
+
+      <div className="flex shrink-0 items-center gap-2 border-t border-border px-3 py-2">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-caption font-medium text-ink-fg" aria-hidden>
+          K
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-label font-medium text-fg">Kalos</p>
+          <p className="truncate text-caption text-fg-muted">Local workspace</p>
+        </div>
+        <WorkspaceMenu side="right" className="size-7" />
+      </div>
+    </>
+  );
+}
+
+function TitleBar({
+  inCampaign,
+  sidebarCollapsed,
+  onExpandSidebar,
+  onOpenSheet,
+  hasAssistant,
+  assistantOpen,
+  onToggleAssistant,
+}: {
+  inCampaign: { id: string; page: CampaignPage } | null;
+  sidebarCollapsed: boolean;
+  onExpandSidebar: () => void;
+  onOpenSheet: () => void;
+  hasAssistant: boolean;
+  assistantOpen: boolean;
+  onToggleAssistant: () => void;
+}) {
+  const campaigns = useCampaigns();
+  const totalCampaigns = campaigns.data ? campaigns.data.length : null;
+
+  return (
+    <header className="relative z-10 grid h-13 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 print:hidden">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenSheet}
+          aria-label="Open navigation"
+          className="grid size-7 shrink-0 place-items-center rounded-lg text-fg-muted hover:bg-selected hover:text-fg md:hidden"
+        >
+          <Menu className="size-4" strokeWidth={1.5} aria-hidden />
+        </button>
+        {sidebarCollapsed ? (
+          <button
+            type="button"
+            onClick={onExpandSidebar}
+            aria-label="Expand sidebar"
+            className="hidden size-7 shrink-0 place-items-center rounded-lg text-fg-muted hover:bg-selected hover:text-fg md:grid"
+          >
+            <PanelLeftOpen className="size-4" strokeWidth={1.5} aria-hidden />
+          </button>
+        ) : null}
+        {inCampaign ? <CampaignSwitcher currentId={inCampaign.id} /> : null}
+      </div>
+
+      <TitleBarStatusPill inCampaign={inCampaign} totalCampaigns={totalCampaigns} />
+
+      <div className="flex items-center justify-end gap-1">
+        {hasAssistant ? (
+          <button
+            type="button"
+            onClick={onToggleAssistant}
+            aria-label="Toggle assistant"
+            aria-expanded={assistantOpen}
+            aria-controls="assistant-panel"
+            className={cn(
+              "grid size-7 place-items-center rounded-lg text-fg-muted hover:bg-selected hover:text-fg",
+              assistantOpen && "bg-selected text-fg",
+            )}
+          >
+            <PanelRight className="size-4" strokeWidth={1.5} aria-hidden />
+          </button>
+        ) : null}
+      </div>
     </header>
   );
 }
 
-function SectionPills({ section, stacked = false }: { section: SectionKey; stacked?: boolean }) {
-  return (
-    <ul className={cn("flex gap-1.5", stacked ? "flex-col" : "items-center")}>
-      {SECTIONS.map(({ key, route }) => {
-        const active = key === section;
-        return (
-          <li key={key}>
-            <Link
-              href={route.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "inline-flex h-8 items-center rounded-full px-3.5 text-label whitespace-nowrap",
-                stacked && "flex w-full",
-                active ? "bg-ink text-ink-fg" : "text-fg-muted hover:bg-subtle hover:text-fg",
-              )}
-            >
-              {route.label}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function SidebarContent({ pathname }: { pathname: string }) {
-  const here = parseCampaignPath(pathname);
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 p-3">
-      <CampaignSwitcher currentId={here?.id ?? null} />
-      <nav aria-label="Primary" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
-        {here ? <CampaignNav page={here.page} /> : <RecentCampaigns />}
-      </nav>
-    </div>
-  );
-}
-
-/** A sidebar row: the active one is a grey `bg-selected` fill on the canvas, the rest muted with a quiet hover. */
-const ROW = (active: boolean) => (active ? "bg-selected text-fg" : "text-fg-muted hover:bg-subtle hover:text-fg");
-
-function NavLink({
-  href,
-  icon: Icon,
-  active,
-  children,
-  className,
+function TitleBarStatusPill({
+  inCampaign,
+  totalCampaigns,
 }: {
-  href: string;
-  icon?: LucideIcon;
-  active: boolean;
-  children: ReactNode;
-  className?: string;
+  inCampaign: { id: string; page: CampaignPage } | null;
+  totalCampaigns: number | null;
 }) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn("flex h-9 items-center gap-2.5 rounded-lg px-2 text-label", ROW(active), className)}
-    >
-      {Icon ? <Icon className="size-4 shrink-0" aria-hidden /> : null}
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-    </Link>
-  );
-}
-
-/** The campaign's own navigation: Overview, the three cycle steps with their engine state, Report, and the scale-up track. */
-function CampaignNav({ page }: { page: CampaignPage }) {
   const data = useOptionalCampaignData();
-  if (!data) return null;
-  const id = data.campaignId;
+  if (!inCampaign || !data) {
+    return (
+      <div className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-surface px-3 text-caption">
+        <span className="font-medium text-fg">Kalos</span>
+        {totalCampaigns != null ? (
+          <>
+            <span className="text-border-strong" aria-hidden>·</span>
+            <span className="font-mono text-fg-muted tabular-nums">{totalCampaigns} campaigns</span>
+          </>
+        ) : null}
+      </div>
+    );
+  }
+
   const latest = data.latest.data;
   const summary = data.campaign.data;
-  const stage = latest && summary ? campaignStage(latest, summary, id) : null;
-  const steps = stage ? cycleSteps(stage, id) : null;
-  const job = data.upload.job;
-  const uploading = isJobActive(job);
+  const stage = latest && summary ? campaignStage(latest, summary, data.campaignId) : null;
+  const busy = isJobActive(data.upload.job) || data.reanalysis.running;
+
   return (
-    <div className="flex flex-col gap-px">
-      <p className="px-2 pb-1 text-caption text-fg-muted">This campaign</p>
-      <NavLink href={campaignHref(id)} icon={LayoutDashboard} active={page === ""}>
-        Overview
-      </NavLink>
-      <p className="px-2 pt-3 pb-1 text-caption text-fg-muted">{stage?.round != null ? `Round ${stage.round}` : "Cycle"}</p>
-      {(steps ?? []).map((s) => {
-        const busy = (s.key === "harmonize" && uploading) || (s.key === "validate" && data.reanalysis.running);
-        return (
-          <Link
-            key={s.key}
-            href={s.href}
-            aria-current={page === s.key ? "page" : undefined}
-            className={cn("flex items-start gap-2.5 rounded-lg px-2 py-2", page === s.key ? "bg-selected" : "hover:bg-subtle")}
-          >
-            <StepBadge n={s.n} state={s.state} />
-            <span className="min-w-0 flex-1">
-              <span className={cn("block text-label", page === s.key ? "text-fg" : "text-fg-muted")}>{s.label}</span>
-              <span className="flex items-center gap-1 truncate text-caption text-fg-muted">
-                {busy ? <Loader2 className="size-3 shrink-0 animate-spin text-accent motion-reduce:animate-none" aria-hidden /> : null}
-                <span className="truncate">{busy ? (s.key === "harmonize" ? `Analyzing ${Math.round((job?.progress ?? 0) * 100)}%` : "Re-analyzing") : s.detail}</span>
-              </span>
-            </span>
+    <div className="inline-flex h-8 max-w-full items-center gap-2 rounded-full border border-border bg-surface px-3 text-caption">
+      <span className={cn("size-2 shrink-0 rounded-full", busy ? "animate-pulse bg-bad motion-reduce:animate-none" : "bg-fg-muted")} aria-hidden />
+      <span className="font-mono whitespace-nowrap text-fg tabular-nums">
+        {stage?.round != null ? `Round ${stage.round}` : "Campaign"}
+      </span>
+      {stage ? (
+        <>
+          <span className="hidden text-border-strong sm:inline" aria-hidden>·</span>
+          <Link href={stage.next.href} className="hidden truncate font-medium text-fg-muted hover:text-fg sm:inline">
+            {stage.next.action}
           </Link>
-        );
-      })}
-      {!steps ? (
-        <div className="flex flex-col gap-2 px-2 py-2" aria-hidden>
-          {[0, 1, 2].map((i) => (
-            <span key={i} className="h-8 rounded-lg bg-subtle" />
-          ))}
-        </div>
+        </>
       ) : null}
-      <div className="pt-2">
-        <NavLink href={campaignHref(id, "report")} icon={FileText} active={page === "report"}>
-          Report and export
-        </NavLink>
-        <NavLink href={campaignHref(id, "scale-up")} icon={Milestone} active={page === "scale-up"}>
-          Scale-up track
-        </NavLink>
-      </div>
     </div>
   );
 }
 
-function RecentCampaigns() {
-  const campaigns = useCampaigns();
-  const list = (campaigns.data ?? []).slice().sort((a, b) => b.updated_at - a.updated_at).slice(0, 6);
-  if (list.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-px">
-      <p className="px-2 pb-1 text-caption text-fg-muted">Recent campaigns</p>
-      {list.map((c) => (
-        <NavLink key={c.id} href={campaignHref(c.id)} icon={FolderOpen} active={false}>
-          {c.name}
-        </NavLink>
-      ))}
-    </div>
-  );
-}
-
-function CampaignSwitcher({ currentId }: { currentId: string | null }) {
+function CampaignSwitcher({ currentId }: { currentId: string }) {
   const router = useRouter();
   const campaigns = useCampaigns();
   const data = useOptionalCampaignData();
-  const currentName = data?.detail.data?.campaign.name ?? (currentId ? "Loading campaign" : "Choose a campaign");
+  const currentName = data?.detail.data?.campaign.name ?? "Loading campaign";
   const list = (campaigns.data ?? []).slice().sort((a, b) => b.updated_at - a.updated_at);
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Switch campaign (current: ${currentName})`}
-        className="flex h-11 w-full items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-left hover:border-border-strong data-popup-open:border-border-strong"
+        className="inline-flex h-8 max-w-[200px] items-center gap-1.5 rounded-lg px-2 text-left text-label text-fg-muted hover:bg-selected hover:text-fg data-popup-open:bg-selected data-popup-open:text-fg"
       >
-        <span className="min-w-0 flex-1">
-          <span className="block text-caption text-fg-muted">Campaign</span>
-          <span className="block truncate text-label text-fg">{currentName}</span>
-        </span>
-        <ChevronsUpDown className="size-4 shrink-0 text-fg-muted" aria-hidden />
+        <span className="truncate font-medium text-fg">{currentName}</span>
+        <ChevronsUpDown className="size-3.5 shrink-0 text-fg-muted" strokeWidth={1.5} aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="bottom" align="start" sideOffset={6} className="w-60">
         <DropdownMenuGroup>
@@ -332,7 +599,7 @@ function CampaignSwitcher({ currentId }: { currentId: string | null }) {
           {campaigns.status === "error" ? <DropdownMenuItem disabled>Could not load campaigns</DropdownMenuItem> : null}
           {campaigns.status === "loading" ? <DropdownMenuItem disabled>Loading...</DropdownMenuItem> : null}
           {list.map((c) => (
-            <DropdownMenuItem key={c.id} onClick={() => router.push(campaignHref(c.id))} className={cn(c.id === currentId && "text-accent")}>
+            <DropdownMenuItem key={c.id} onClick={() => router.push(campaignHref(c.id))} className={cn(c.id === currentId && "font-medium text-fg")}>
               <span className="truncate">{c.name}</span>
             </DropdownMenuItem>
           ))}
@@ -351,34 +618,99 @@ function CampaignSwitcher({ currentId }: { currentId: string | null }) {
   );
 }
 
-function MobileSheet({ open, onOpenChange, pathname }: { open: boolean; onOpenChange: (open: boolean) => void; pathname: string }) {
+function MobileSheet({
+  open,
+  onOpenChange,
+  pathname,
+  inCampaign,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  pathname: string;
+  inCampaign: { id: string; page: CampaignPage } | null;
+}) {
   const section = sectionFor(pathname);
-  // Following any link closes the sheet.
+  const campaigns = useCampaigns();
+  const list = (campaigns.data ?? []).slice().sort((a, b) => b.updated_at - a.updated_at).slice(0, 6);
+
   const closeOnNavigate = (target: EventTarget) => {
     if (target instanceof Element && target.closest("a")) onOpenChange(false);
   };
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 md:hidden dark:bg-black/60" />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/25 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 md:hidden dark:bg-black/60" />
         <Dialog.Popup
           aria-label="Navigation"
           onClickCapture={(e) => closeOnNavigate(e.target)}
-          className="fixed inset-y-0 left-0 z-50 flex w-[85vw] max-w-xs flex-col border-r border-border bg-bg transition-transform duration-200 data-ending-style:-translate-x-full data-starting-style:-translate-x-full md:hidden"
+          className="fixed inset-y-0 left-0 z-50 flex w-[85vw] max-w-xs flex-col border-r border-border bg-surface transition-transform duration-200 data-ending-style:-translate-x-full data-starting-style:-translate-x-full md:hidden"
         >
-          <div className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface pr-2 pl-4">
-            <Dialog.Title className="text-heading text-fg">Navigation</Dialog.Title>
-            <Dialog.Close aria-label="Close navigation" className="grid size-9 place-items-center rounded-lg text-fg-muted hover:bg-subtle hover:text-fg">
-              <X className="size-5" aria-hidden />
+          <div className="flex h-13 shrink-0 items-center justify-between border-b border-border pr-2 pl-4">
+            <Dialog.Title className="text-heading text-fg">Kalos</Dialog.Title>
+            <Dialog.Close aria-label="Close navigation" className="grid size-8 place-items-center rounded-lg text-fg-muted hover:bg-selected hover:text-fg">
+              <X className="size-4" strokeWidth={1.5} aria-hidden />
             </Dialog.Close>
           </div>
-          <nav aria-label="Sections" className="flex flex-col gap-1.5 border-b border-border p-3">
-            <SectionPills section={section} stacked />
-            <NavLink href={SETTINGS_ROUTE.href} icon={Settings} active={section === "settings"}>
-              {SETTINGS_ROUTE.label}
-            </NavLink>
-          </nav>
-          <SidebarContent pathname={pathname} />
+          <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-3">
+            <nav aria-label="Sections" className="flex flex-col gap-0.5">
+              {SECTIONS.map(({ key, route, icon: Icon }) => {
+                const active = !inCampaign && key === section;
+                return (
+                  <Link
+                    key={key}
+                    href={route.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-9 items-center gap-2 rounded-lg px-2 text-label",
+                      active ? "bg-selected font-medium text-fg" : "text-fg-muted hover:bg-selected hover:text-fg",
+                    )}
+                  >
+                    <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                    <span>{route.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {inCampaign ? (
+              <nav aria-label="Campaign" className="flex flex-col gap-0.5">
+                <p className="px-2 pb-1 font-mono text-caption text-fg-muted">This campaign</p>
+                {CAMPAIGN_TABS.map(({ key, label, icon: Icon }) => {
+                  const active = inCampaign.page === key;
+                  return (
+                    <Link
+                      key={key || "overview"}
+                      href={campaignHref(inCampaign.id, key)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex h-9 items-center gap-2 rounded-lg px-2 text-label",
+                        active ? "bg-selected font-medium text-fg" : "text-fg-muted hover:bg-selected hover:text-fg",
+                      )}
+                    >
+                      <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                      <span>{label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            ) : null}
+
+            {list.length > 0 ? (
+              <div className="flex flex-col gap-0.5">
+                <p className="px-2 pb-1 font-mono text-caption text-fg-muted">Campaigns</p>
+                {list.map((c) => (
+                  <Link key={c.id} href={campaignHref(c.id)} className="flex h-9 items-center rounded-lg px-2 text-label text-fg-muted hover:bg-selected hover:text-fg">
+                    <span className="truncate">{c.name}</span>
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div className="flex items-center justify-between border-t border-border px-4 py-2">
+            <span className="text-caption text-fg-muted">Local workspace</span>
+            <WorkspaceMenu side="right" />
+          </div>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

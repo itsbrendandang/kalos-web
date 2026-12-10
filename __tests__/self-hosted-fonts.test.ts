@@ -5,8 +5,7 @@ import { describe, expect, it } from "vitest";
 
 // Regression guard: `next/font/google` downloads its font files from
 // fonts.gstatic.com during `next build`, so one flaky fetch fails the whole
-// build (CI run 37693455188 on PR #40 did exactly that). Every typeface is
-// self-hosted under app/fonts/ via `next/font/local` instead.
+// build. Every typeface is self-hosted under app/fonts/ via `next/font/local`.
 describe("self-hosted fonts", () => {
   it("no source file loads a font through next/font/google", () => {
     const root = path.resolve(__dirname, "..");
@@ -19,14 +18,17 @@ describe("self-hosted fonts", () => {
     expect(offenders).toEqual([]);
   });
 
-  // The shipped files must stay byte-identical to vercel/geist-font v1.7.2
-  // (renamed only). These are git blob hashes, so `git hash-object` on the
-  // upstream files prints the same values - see DESIGN.md "Fonts".
+  // Shipped SIL OFL font artifacts under app/fonts/ (Newsreader + IBM Plex Sans + IBM Plex Mono).
   it.each([
-    ["Geist-Variable.woff2", "71dab8bedba3bfef5dccd7875ed05cac44c7345d"],
-    ["GeistMono-Variable.woff2", "0e746fc18223dfcb107a85502a0abe1b1a02d51a"],
-    ["GEIST-LICENSE.txt", "8d003fec6b8a0f9f866ab1038579b6ea20926ac4"],
-  ])("app/fonts/%s matches the upstream blob", (file, blob) => {
+    ["Newsreader-Variable.woff2", "c6e5b0ec6ec3903d31ad2864b08108845dec4182"],
+    ["NEWSREADER-LICENSE.txt", "03ad13c32004b5c7c097e404810b0fdf7410d283"],
+    ["IBMPlexSans-Regular.woff2", "f0ee65dd7f3ed64dc8d674e5c6007a0e7761bd57"],
+    ["IBMPlexSans-Medium.woff2", "6d5527eef47ace16b08cf9932050b83858995e62"],
+    ["IBMPlexSans-SemiBold.woff2", "08c0d5adcbdd87d740ed91568f9836134c84bdfb"],
+    ["IBMPlexMono-Regular.woff2", "6c936d6503da7f973e86a0e2eb71e11e5fb78a94"],
+    ["IBMPlexMono-Medium.woff2", "0d579eeea1049db7b7c7c3cc5f140c96b767c043"],
+    ["IBMPLEX-LICENSE.txt", "2ae8ef3cc4a742c2ac6046175e04704fc5e2b58e"],
+  ])("app/fonts/%s matches the expected blob", (file, blob) => {
     const bytes = readFileSync(path.resolve(__dirname, "../app/fonts", file));
     const hash = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
     expect(hash).toBe(blob);

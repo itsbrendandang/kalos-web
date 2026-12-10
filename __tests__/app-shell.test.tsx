@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
- * Structure of the app frame (components/shell/app-shell.tsx): landmarks, the
- * skip link, the top bar's section pills and Settings link, the campaign's
- * Harmonize / Predict / Validate navigation with the engine's stage states,
- * the assistant slot (campaign pages only), and an honest "not found" for an
- * unknown campaign.
- * Replaces the editor-tab-strip structure test of the removed workbench shell.
+ * Structure of the Resonant-modeled app frame (components/shell/app-shell.tsx):
+ * landmarks, skip link, 224px collapsible sidebar with Search ⌘K trigger,
+ * Primary navigation (Campaigns / Scale-up / Settings, campaign steps, recent
+ * campaigns), 52px borderless titlebar with centered floating status pill and
+ * inline campaign switcher, and an honest "not found" state for unknown ids.
  */
 
 let pathname = "/";
@@ -61,12 +60,19 @@ const meta = { id: ID, name: "CHO fed-batch", created_by: "u", created_at: 1, up
 
 let detailStatus = 200;
 beforeEach(() => {
+  const store = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+    clear: () => store.clear(),
+  };
+  vi.stubGlobal("localStorage", storage);
   detailStatus = 200;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      // The campaign list is one summary request (GET /api/campaigns?summary=true).
       if (url.endsWith("/api/campaigns") || url.includes("/api/campaigns?")) return json({ campaigns: [meta], next_cursor: null });
       if (url.endsWith(`/api/campaigns/${ID}`)) return detailStatus === 200 ? json({ campaign: meta, summary }) : json({ error: "not found", code: "not_found" }, 404);
       if (url.endsWith(`/api/campaigns/${ID}/analysis`)) return json({ has_data: true, proposals: [1, 2, 3, 4, 5] });
@@ -81,109 +87,110 @@ afterEach(() => {
 });
 
 describe("app shell", () => {
-  it("has a skip link to the main landmark and a labelled sidebar", () => {
+  it("has a skip link to main, a banner titlebar, and a labelled sidebar", () => {
     pathname = "/";
     render(<AppShell>page</AppShell>);
     expect(screen.getByRole("link", { name: "Skip to content" }).getAttribute("href")).toBe("#main");
     expect(screen.getByRole("main").id).toBe("main");
+    expect(screen.getByRole("banner")).toBeTruthy();
     expect(screen.getByRole("complementary", { name: "Sidebar" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeTruthy();
-    expect(screen.getByRole("banner")).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Sections" })).toBeTruthy();
   });
 
-  it("main contains its sr-only text, so an anchor jump scrolls main and never the page (top bar stays)", () => {
+  it("main contains its sr-only text, so an anchor jump scrolls main and never the page (titlebar stays)", () => {
     pathname = "/";
     render(<AppShell>page</AppShell>);
     const main = screen.getByRole("main");
-    // A positioned scroll container clips absolutely positioned descendants; without it they make the document scroll.
     expect(main.className).toMatch(/\brelative\b/);
     expect(main.className).toMatch(/\boverflow-y-auto\b/);
     expect(main.closest(".h-dvh")?.className).toMatch(/\boverflow-clip\b/);
   });
 
-  it("the top bar: section pills with aria-current, Settings and the workspace menu", () => {
+  it("outside a campaign: Primary nav lists Campaigns, Scale-up, Settings and recent campaigns, with no assistant trigger", async () => {
     pathname = "/";
-    render(<AppShell>page</AppShell>);
-    const bar = screen.getByRole("banner");
-    const pills = within(bar).getByRole("navigation", { name: "Sections" });
-    const campaigns = within(pills).getByRole("link", { name: "Campaigns" });
+    render(<AppShell assistant={<p>assistant</p>}>page</AppShell>);
+    const sidebar = screen.getByRole("complementary", { name: "Sidebar" });
+    const nav = within(sidebar).getByRole("navigation", { name: "Primary" });
+
+    const campaigns = within(nav).getByRole("link", { name: /Campaigns/ });
     expect(campaigns.getAttribute("href")).toBe("/");
     expect(campaigns.getAttribute("aria-current")).toBe("page");
-    expect(campaigns.className).toContain("bg-ink");
-    const scale = within(pills).getByRole("link", { name: "Scale-up" });
-    expect(scale.getAttribute("href")).toBe("/scale-up");
-    expect(scale.getAttribute("aria-current")).toBeNull();
-    expect(within(bar).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
-    expect(within(bar).getByRole("button", { name: "Workspace menu" })).toBeTruthy();
-    expect(within(bar).getByRole("button", { name: "Open navigation" })).toBeTruthy();
+    expect(campaigns.className).toContain("bg-selected");
+
+    expect(within(nav).getByRole("link", { name: "Scale-up" }).getAttribute("href")).toBe("/scale-up");
+    expect(within(nav).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
+    expect(within(sidebar).getByRole("button", { name: "Workspace menu" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Search and assistant" })).toBeNull();
+    expect(document.querySelector('[data-slot="assistant"]')).toBeNull();
+
+    await waitFor(() => expect(within(nav).getByRole("link", { name: /CHO fed-batch/ }).getAttribute("href")).toBe(`/campaigns/${ID}`));
   });
 
-  it("the Scale-up pill is current on /scale-up, Settings on /settings", () => {
+  it("Scale-up link is current on /scale-up, Settings on /settings", () => {
     pathname = "/scale-up";
     const { unmount } = render(<AppShell>page</AppShell>);
-    const pills = screen.getByRole("navigation", { name: "Sections" });
-    expect(within(pills).getByRole("link", { name: "Scale-up" }).getAttribute("aria-current")).toBe("page");
-    expect(within(pills).getByRole("link", { name: "Campaigns" }).getAttribute("aria-current")).toBeNull();
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(within(nav).getByRole("link", { name: "Scale-up" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).getByRole("link", { name: /Campaigns/ }).getAttribute("aria-current")).toBeNull();
     unmount();
+
     pathname = "/settings/security";
     render(<AppShell>page</AppShell>);
-    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe("page");
-    expect(within(screen.getByRole("navigation", { name: "Sections" })).queryByRole("link", { current: "page" })).toBeNull();
+    const settingsNav = screen.getByRole("navigation", { name: "Primary" });
+    expect(within(settingsNav).getByRole("link", { name: "Settings" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("outside a campaign: recent campaigns, no cycle steps, no assistant slot", async () => {
-    pathname = "/";
-    const { container } = render(<AppShell assistant={<p>assistant</p>}>page</AppShell>);
-    const nav = screen.getByRole("navigation", { name: "Primary" });
-    expect(within(nav).queryByRole("link", { name: /Harmonize/ })).toBeNull();
-    expect(container.querySelector('[data-slot="assistant"]')).toBeNull();
-    expect(screen.queryByText("assistant")).toBeNull();
-    await waitFor(() => expect(within(nav).getByRole("link", { name: "CHO fed-batch" }).getAttribute("href")).toBe(`/campaigns/${ID}`));
-  });
-
-  it("inside a campaign: Overview, the three numbered steps with the engine's states, and Report", async () => {
+  it("inside a campaign: Primary nav shows campaign steps, titlebar shows switcher, and Search and assistant dialog toggles", async () => {
     pathname = `/campaigns/${ID}/predict`;
-    render(<AppShell>page</AppShell>);
+    const { unmount } = render(<AppShell assistant={<p>assistant</p>}>page</AppShell>);
     const nav = screen.getByRole("navigation", { name: "Primary" });
-    await waitFor(() => expect(within(nav).getByRole("link", { name: /Predict/ })).toBeTruthy());
+
     expect(within(nav).getByRole("link", { name: "Overview" }).getAttribute("href")).toBe(`/campaigns/${ID}`);
+    expect(within(nav).getByRole("link", { name: "Harmonize" }).getAttribute("href")).toBe(`/campaigns/${ID}/harmonize`);
+
     const predict = within(nav).getByRole("link", { name: /Predict/ });
     expect(predict.getAttribute("href")).toBe(`/campaigns/${ID}/predict`);
     expect(predict.getAttribute("aria-current")).toBe("page");
-    expect(predict.textContent).toContain("5 recipes proposed");
-    expect(within(nav).getByRole("link", { name: /Harmonize/ }).textContent).toContain("Run sheet analyzed");
-    expect(within(nav).getByRole("link", { name: /Validate/ }).getAttribute("href")).toBe(`/campaigns/${ID}/validate`);
-    expect(within(nav).getByRole("link", { name: "Report and export" }).getAttribute("href")).toBe(`/campaigns/${ID}/report`);
-    expect(within(nav).getByRole("link", { name: "Scale-up track" }).getAttribute("href")).toBe(`/campaigns/${ID}/scale-up`);
-    // The global Scale-up lives in the top bar; inside a campaign the Campaigns pill stays current.
-    const pills = screen.getByRole("navigation", { name: "Sections" });
-    expect(within(pills).getByRole("link", { name: "Scale-up" }).getAttribute("href")).toBe("/scale-up");
-    expect(within(pills).getByRole("link", { name: "Campaigns" }).getAttribute("aria-current")).toBe("page");
     expect(predict.className).toContain("bg-selected");
-    expect(within(nav).getByText("Round 1")).toBeTruthy();
+
+    expect(within(nav).getByRole("link", { name: "Validate" }).getAttribute("href")).toBe(`/campaigns/${ID}/validate`);
+    expect(within(nav).getByRole("link", { name: "Report" }).getAttribute("href")).toBe(`/campaigns/${ID}/report`);
+    const scaleLinks = within(nav).getAllByRole("link", { name: "Scale-up" });
+    expect(scaleLinks.map((a) => a.getAttribute("href"))).toEqual(["/scale-up", `/campaigns/${ID}/scale-up`]);
+
     await waitFor(() => expect(screen.getByRole("button", { name: /Switch campaign \(current: CHO fed-batch\)/ })).toBeTruthy());
-    expect(screen.getByRole("main").textContent).toContain("page");
-  });
 
-  it("the campaign's scale-up track is highlighted on its page, not the global Scale-up", async () => {
-    pathname = `/campaigns/${ID}/scale-up`;
-    render(<AppShell>page</AppShell>);
-    const nav = screen.getByRole("navigation", { name: "Primary" });
-    await waitFor(() => expect(within(nav).getByRole("link", { name: "Scale-up track" }).getAttribute("aria-current")).toBe("page"));
-    const pills = screen.getByRole("navigation", { name: "Sections" });
-    expect(within(pills).getByRole("link", { name: "Scale-up" }).getAttribute("aria-current")).toBeNull();
-  });
+    expect(document.querySelector('[data-slot="assistant"]')).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Search and assistant" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
 
-  it("inside a campaign the assistant slot renders what it is given, and nothing when given nothing", async () => {
-    pathname = `/campaigns/${ID}/predict`;
-    const { container, unmount } = render(<AppShell assistant={<p>assistant</p>}>page</AppShell>);
-    const slot = container.querySelector('[data-slot="assistant"]');
+    fireEvent.click(toggle);
+    const slot = document.querySelector('[data-slot="assistant"]');
     expect(slot?.textContent).toBe("assistant");
-    expect(slot?.className).toContain("xl:flex");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(toggle);
+    expect(document.querySelector('[data-slot="assistant"]')).toBeNull();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
     unmount();
-    const again = render(<AppShell>page</AppShell>);
-    expect(again.container.querySelector('[data-slot="assistant"]')).toBeNull();
+    render(<AppShell>page</AppShell>);
+    expect(screen.queryByRole("button", { name: "Search and assistant" })).toBeNull();
+    expect(document.querySelector('[data-slot="assistant"]')).toBeNull();
+  });
+
+  it("desktop sidebar can collapse and expand again", async () => {
+    pathname = `/campaigns/${ID}/predict`;
+    render(<AppShell>page</AppShell>);
+    await waitFor(() => expect(screen.getByRole("button", { name: /Switch campaign \(current: CHO fed-batch\)/ })).toBeTruthy());
+    expect(screen.getByRole("complementary", { name: "Sidebar" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(screen.queryByRole("complementary", { name: "Sidebar" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(screen.getByRole("complementary", { name: "Sidebar" })).toBeTruthy();
   });
 
   it("an unknown campaign id reads as not found, not as an engine outage, and hides the page", async () => {

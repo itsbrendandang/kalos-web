@@ -13,7 +13,6 @@ import { jobProblem } from "@/components/harmonize/data-facts";
 import { PriorDataIntro } from "@/components/harmonize/prior-data-intro";
 import { DataPictures, DesignSpace, YourData } from "@/components/harmonize/your-data";
 import { Callout } from "@/components/kit/callout";
-import { CycleStepper } from "@/components/kit/cycle-stepper";
 import { ElapsedProgress, JobProgress } from "@/components/kit/job-progress";
 import { PageHeader } from "@/components/kit/page-header";
 import { FirstRunSetup } from "@/components/setup/first-run-setup";
@@ -26,7 +25,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorState, LoadingSkeleton } from "@/components/ui/honest-state";
 import { isNotFound, useCampaign, useCampaignDetail, useCampaignId, useEngineWrites, useLatest, useUploadJob } from "@/hooks/use-engine";
 import { CampaignHasRunsError, isJobActive, targetUnitOf, type ColumnRolesInput, type PopulatedResult, type ProvenanceEntry } from "@/lib/api";
-import { campaignStage, cycleSteps } from "@/lib/campaign-stage";
 import { EngineError, engineMessage, errorMessage } from "@/lib/engine-error";
 import { formatValue } from "@/lib/num";
 import { campaignHref } from "@/lib/routes";
@@ -143,17 +141,13 @@ export default function HarmonizePage() {
     }
   }
 
-  const stage = campaignStage(latest.data ?? { has_data: false }, campaign.data ?? { has_campaign: false }, id);
   const header = (action?: ReactNode) => (
-    <div className="flex flex-col gap-5">
-      <PageHeader
-        eyebrow="Step 1 of 3"
-        title="Harmonize your data"
-        description="Bring the runs you already have, choose the one outcome to improve and the campaign's goal, and check what Kalos read from the sheet."
-        action={action}
-      />
-      <CycleStepper steps={cycleSteps(stage, id)} round={stage.round} active="harmonize" />
-    </div>
+    <PageHeader
+      eyebrow="Step 1 of 3"
+      title="Harmonize your data"
+      description="Bring the runs you already have, choose the one outcome to improve and the campaign's goal, and check what Kalos read from the sheet."
+      action={action}
+    />
   );
 
   if (latest.status === "error") {

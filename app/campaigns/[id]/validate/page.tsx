@@ -5,7 +5,6 @@ import Link from "next/link";
 import { RecordForm } from "@/components/campaign/record-form";
 import { RunsTable } from "@/components/campaign/runs-table";
 import { analysisHash } from "@/components/campaign/learn";
-import { CycleStepper } from "@/components/kit/cycle-stepper";
 import { PageHeader } from "@/components/kit/page-header";
 import { Section } from "@/components/kit/section";
 import { formatTimestamp, shortHash, SourceLine } from "@/components/kit/source-line";
@@ -17,7 +16,7 @@ import { LegendItem } from "@/components/viz/frame";
 import { EmptyState, ErrorState, LoadingSkeleton } from "@/components/ui/honest-state";
 import { useCampaign, useCampaignDetail, useCampaignId, useLatest, useUploadJob } from "@/hooks/use-engine";
 import { isJobActive, targetUnitOf, type PopulatedResult } from "@/lib/api";
-import { campaignStage, cycleSteps, displayRound } from "@/lib/campaign-stage";
+import { campaignStage, displayRound } from "@/lib/campaign-stage";
 import { coverageText, formatValue, parseUnit } from "@/lib/num";
 import { toDumbbellData } from "@/lib/viz-data/validation-dumbbells";
 import { campaignHref } from "@/lib/routes";
@@ -58,14 +57,11 @@ export default function ValidatePage() {
   }, [ready]);
 
   const top = (
-    <>
-      <PageHeader
-        eyebrow={round != null ? `Step 3 of 3 · Round ${count(round)}` : "Step 3 of 3"}
-        title="Validate"
-        description="Run the batch in the lab, record what you measure, then fold the results into the model and propose the next round."
-      />
-      {stage ? <CycleStepper steps={cycleSteps(stage, id)} round={round} active="validate" /> : null}
-    </>
+    <PageHeader
+      eyebrow={round != null ? `Step 3 of 3 · Round ${count(round)}` : "Step 3 of 3"}
+      title="Validate"
+      description="Run the batch in the lab, record what you measure, then fold the results into the model and propose the next round."
+    />
   );
 
   if (campaign.status === "error") {
@@ -120,8 +116,8 @@ export default function ValidatePage() {
   const hash = analysisHash(analysis);
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4">
         {top}
         {analysis ? (
           <SourceLine

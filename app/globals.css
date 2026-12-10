@@ -17,45 +17,43 @@
 :root {
   color-scheme: light;
 
-  /* Neutrals: a cool grey canvas, white surfaces, soft ink text. */
-  --bg: oklch(0.979 0 0);
-  --surface: oklch(1 0 0);
-  --subtle: oklch(0.956 0.003 286);
-  /* The selected sidebar row. */
-  --selected: oklch(0.935 0.004 286);
-  --border: oklch(0.935 0.004 286);
-  --border-strong: oklch(0.884 0.008 286);
+  /* Neutrals: Resonant monochrome light palette (pure white canvas, #fafafa surfaces). */
+  --bg: oklch(1 0 0);
+  --surface: oklch(0.985 0 0);
+  --subtle: oklch(0.965 0 0);
+  /* The selected sidebar row and active navigation tab. */
+  --selected: oklch(0.935 0 0);
+  --border: oklch(0.925 0 0);
+  --border-strong: oklch(0.855 0 0);
   /* Control boundaries (input, select, checkbox): 3:1 on every surface (WCAG 1.4.11). */
-  --border-input: oklch(0.6 0.008 286);
-  --fg: oklch(0.298 0.002 68);
-  --fg-muted: oklch(0.499 0.013 286);
+  --border-input: oklch(0.57 0 0);
+  --fg: oklch(0.145 0 0);
+  --fg-muted: oklch(0.45 0 0);
 
-  /* Ink: the dark fill of the active section pill. Navigation only, never
-   * status and never data. */
-  --ink: oklch(0.298 0.002 68);
+  /* Ink: pitch carbon fill for monochrome primary actions and measured marks. */
+  --ink: oklch(0.145 0 0);
   --ink-fg: oklch(1 0 0);
 
-  /* Accent: the primary action, links, focus, the model's proposal. */
-  --accent: oklch(0.48 0.16 285);
-  --accent-hover: oklch(0.43 0.16 285);
-  --accent-soft: oklch(0.95 0.024 285);
+  /* Accent: calibration blue for links and model predictions. */
+  --accent: oklch(0.47 0.134 250);
+  --accent-hover: oklch(0.41 0.115 250);
+  --accent-soft: oklch(0.955 0.02 250);
   --accent-fg: oklch(1 0 0);
-  --ring: var(--accent);
-  /* Citron is explanatory decoration only, never a scientific status/series. */
-  --brand: oklch(0.91 0.13 110);
+  --ring: var(--ink);
+  /* Explanatory schematic accent (non-status, non-series). */
+  --brand: oklch(0.91 0.09 155);
 
   /* Status: state only, never a chart series, always paired with a word or icon. */
-  --good: oklch(0.5 0.12 150);
-  --good-soft: oklch(0.95 0.04 150);
-  --warn: oklch(0.52 0.11 70);
-  --warn-soft: oklch(0.96 0.04 85);
-  --bad: oklch(0.52 0.17 25);
-  --bad-soft: oklch(0.955 0.02 25);
+  --good: oklch(0.47 0.105 160);
+  --good-soft: oklch(0.955 0.028 160);
+  --warn: oklch(0.48 0.125 52);
+  --warn-soft: oklch(0.955 0.024 52);
+  --bad: oklch(0.49 0.17 22);
+  --bad-soft: oklch(0.955 0.022 22);
 
-  /* Data viz. chart-1..6 are categorical, Okabe-Ito order (blue, orange,
-   * bluish green, vermillion, sky blue, reddish purple), darkened until every
+  /* Data viz. chart-1..6 are categorical, Okabe-Ito order darkened until every
    * mark clears 3:1 on the plot surface. chart-seq-1..5 is the ordered
-   * magnitude ramp on the accent hue: seq-5, the highest value, is always the
+   * calibration-blue magnitude ramp: seq-5, the highest value, is always the
    * most visible step against the page. */
   --chart-1: oklch(0.53 0.13 245);
   --chart-2: oklch(0.64 0.14 65);
@@ -63,20 +61,20 @@
   --chart-4: oklch(0.6 0.17 42);
   --chart-5: oklch(0.6 0.11 235);
   --chart-6: oklch(0.58 0.14 345);
-  --chart-seq-1: oklch(0.93 0.03 285);
-  --chart-seq-2: oklch(0.82 0.07 285);
-  --chart-seq-3: oklch(0.68 0.12 285);
-  --chart-seq-4: oklch(0.53 0.15 285);
-  --chart-seq-5: oklch(0.38 0.14 285);
-  --chart-band: oklch(0.48 0.16 285 / 0.14);
-  /* Model uncertainty (sigma maps): a neutral grey ramp, so it never reads as the violet model mean. */
+  --chart-seq-1: oklch(0.92 0.024 250);
+  --chart-seq-2: oklch(0.81 0.062 250);
+  --chart-seq-3: oklch(0.67 0.11 250);
+  --chart-seq-4: oklch(0.52 0.138 250);
+  --chart-seq-5: oklch(0.38 0.105 250);
+  --chart-band: oklch(0.47 0.148 250 / 0.13);
+  /* Model uncertainty (sigma maps): a neutral grey ramp, so it never reads as the blue model mean. */
   --chart-unc-1: oklch(0.96 0 0);
   --chart-unc-2: oklch(0.88 0 0);
   --chart-unc-3: oklch(0.76 0 0);
   --chart-unc-4: oklch(0.62 0 0);
   --chart-unc-5: oklch(0.48 0 0);
   /* Refusals and zones: a neutral hatch (a refusal is an honest result, not an error). */
-  --chart-refused: oklch(0.84 0.008 286);
+  --chart-refused: oklch(0.83 0 0);
   --chart-zone-warn: var(--warn-soft);
   --chart-zone-licensed: var(--subtle);
   --chart-stage-a: var(--bg);
@@ -92,47 +90,48 @@
 
 .dark {
   color-scheme: dark;
-  --brand: oklch(0.36 0.045 110);
+  --brand: oklch(0.34 0.04 155);
 
-  --bg: oklch(0.17 0.006 270);
-  --surface: oklch(0.2 0.006 270);
-  --subtle: oklch(0.235 0.007 270);
-  --selected: oklch(0.27 0.008 270);
-  --border: oklch(0.3 0.008 270);
-  --border-strong: oklch(0.38 0.01 270);
-  --border-input: oklch(0.56 0.01 270);
-  --fg: oklch(0.95 0.005 90);
-  --fg-muted: oklch(0.72 0.01 270);
+  /* Resonant cool-slate dark palette (hue 256). */
+  --bg: oklch(0.215 0.013 256);
+  --surface: oklch(0.238 0.014 256);
+  --subtle: oklch(0.272 0.016 256);
+  --selected: oklch(0.305 0.017 256);
+  --border: oklch(0.32 0.015 256);
+  --border-strong: oklch(0.41 0.016 256);
+  --border-input: oklch(0.64 0.014 256);
+  --fg: oklch(0.968 0.004 256);
+  --fg-muted: oklch(0.79 0.012 256);
 
-  /* A light ink pill on a dark page, so its label is dark. */
-  --ink: oklch(0.95 0.005 90);
-  --ink-fg: oklch(0.17 0.006 270);
+  /* Light ink fill on a dark slate page, so its label is dark. */
+  --ink: oklch(0.968 0.004 256);
+  --ink-fg: oklch(0.215 0.013 256);
 
-  /* A light accent fill on a dark page, so the label on it is dark ink. */
-  --accent: oklch(0.72 0.13 285);
-  --accent-hover: oklch(0.78 0.11 285);
-  --accent-soft: oklch(0.29 0.06 285);
-  --accent-fg: oklch(0.17 0.02 285);
+  /* Crisp blue accents on dark slate surfaces. */
+  --accent: oklch(0.76 0.11 248);
+  --accent-hover: oklch(0.81 0.09 248);
+  --accent-soft: oklch(0.28 0.045 250);
+  --accent-fg: oklch(0.215 0.013 256);
 
-  --good: oklch(0.76 0.13 150);
-  --good-soft: oklch(0.28 0.05 150);
-  --warn: oklch(0.8 0.12 75);
-  --warn-soft: oklch(0.29 0.045 75);
-  --bad: oklch(0.72 0.15 25);
-  --bad-soft: oklch(0.29 0.06 25);
+  --good: oklch(0.82 0.115 158);
+  --good-soft: oklch(0.28 0.045 158);
+  --warn: oklch(0.84 0.11 72);
+  --warn-soft: oklch(0.28 0.045 70);
+  --bad: oklch(0.78 0.11 22);
+  --bad-soft: oklch(0.28 0.05 22);
 
-  --chart-1: oklch(0.68 0.13 245);
-  --chart-2: oklch(0.78 0.14 75);
-  --chart-3: oklch(0.72 0.12 165);
-  --chart-4: oklch(0.7 0.15 42);
-  --chart-5: oklch(0.8 0.1 235);
-  --chart-6: oklch(0.75 0.12 345);
-  --chart-seq-1: oklch(0.3 0.05 285);
-  --chart-seq-2: oklch(0.42 0.09 285);
-  --chart-seq-3: oklch(0.56 0.12 285);
-  --chart-seq-4: oklch(0.7 0.12 285);
-  --chart-seq-5: oklch(0.86 0.07 285);
-  --chart-band: oklch(0.72 0.13 285 / 0.2);
+  --chart-1: oklch(0.75 0.12 245);
+  --chart-2: oklch(0.81 0.13 75);
+  --chart-3: oklch(0.77 0.12 165);
+  --chart-4: oklch(0.75 0.14 42);
+  --chart-5: oklch(0.82 0.1 235);
+  --chart-6: oklch(0.78 0.12 345);
+  --chart-seq-1: oklch(0.3 0.035 250);
+  --chart-seq-2: oklch(0.43 0.068 250);
+  --chart-seq-3: oklch(0.57 0.095 250);
+  --chart-seq-4: oklch(0.71 0.105 250);
+  --chart-seq-5: oklch(0.84 0.07 250);
+  --chart-band: oklch(0.76 0.11 248 / 0.18);
   --chart-unc-1: oklch(0.3 0 0);
   --chart-unc-2: oklch(0.42 0 0);
   --chart-unc-3: oklch(0.55 0 0);
@@ -187,8 +186,9 @@
   --color-chart-measured: var(--chart-measured);
   --color-chart-grid: var(--chart-grid);
 
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
 
   /* shadcn/ui slot names, mapped onto Kalos tokens for registry components. */
   --color-background: var(--bg);
@@ -207,17 +207,17 @@
 }
 
 /* Type scale: role tokens, one per job. `text-metric` numbers also take
- * `tabular-nums` (Metric and KpiCard apply it). Geist Mono via `font-mono
+ * `tabular-nums` (Metric and KpiCard apply it). IBM Plex Mono via `font-mono
  * text-code` is for code-like values only (ids, column keys), never numbers. */
 @theme {
-  --text-display: 2rem;
-  --text-display--line-height: 2.375rem;
-  --text-display--font-weight: 600;
-  --text-display--letter-spacing: -0.015em;
+  --text-display: 2.125rem;
+  --text-display--line-height: 2.5rem;
+  --text-display--font-weight: 500;
+  --text-display--letter-spacing: -0.025em;
   --text-title: 1.375rem;
   --text-title--line-height: 1.75rem;
   --text-title--font-weight: 600;
-  --text-title--letter-spacing: -0.01em;
+  --text-title--letter-spacing: -0.02em;
   --text-heading: 1rem;
   --text-heading--line-height: 1.5rem;
   --text-heading--font-weight: 600;
@@ -242,10 +242,10 @@
    * independently. Tailwind v4 turns these into p-panel / gap-stack / p-inset
    * utilities. The raw 8px grid stays for one-off spacing; reach for a token
    * when a surface's padding is part of the design language, not an accident. */
-  --spacing-panel: 1.25rem;  /* 20px - a bordered surface's padding (was p-5) */
-  --spacing-inset: 1.5rem;   /* 24px - an open Card's padding (was p-6) */
-  --spacing-stack: 1rem;     /* 16px - the gap between stacked blocks (was gap-4) */
-  --spacing-tight: 0.875rem; /* 14px - callout/tile inset (was px-4 py-3.5-ish) */
+  --spacing-panel: 1.5rem;  /* 24px - a bordered surface's padding on the 8px grid */
+  --spacing-inset: 1.5rem;   /* 24px - an open Card's padding */
+  --spacing-stack: 1rem;     /* 16px - the gap between stacked blocks */
+  --spacing-tight: 1rem;     /* 16px - callout/tile inset on the 8px grid */
 
   /* Radius: rounded-lg (8px) for controls and rounded-xl (12px) for panels
    * are Tailwind's defaults, so the scale is not overridden. */
@@ -274,7 +274,7 @@
 body {
   background: var(--bg);
   color: var(--fg);
-  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
   font-size: 0.875rem;
   line-height: 1.375rem;
 }
@@ -304,4 +304,16 @@ body {
 /* The assistant's search field draws its focus on the surrounding box (focus-within); no second ring inside it. */
 [data-composer-input]:focus-visible {
   outline: none;
+}
+
+/* Tactile micro-grain on the page canvas (non-digital paper finish, zero blur). */
+.canvas-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.025;
+}
+
+/* Crisp laboratory dot-grid backing inside scientific chart viewports. */
+.plot-dot-grid {
+  background-image: radial-gradient(circle, var(--border) 1px, transparent 1px);
+  background-size: 16px 16px;
 }

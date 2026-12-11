@@ -10,6 +10,7 @@ import { SheetPicker } from "@/components/campaign/sheet-picker";
 import { UploadZone } from "@/components/campaign/upload-zone";
 import { ValidationSummary } from "@/components/campaign/validation-summary";
 import { jobProblem } from "@/components/harmonize/data-facts";
+import { MultiFileHarmonize } from "@/components/harmonize/multi-file-harmonize";
 import { PriorDataIntro } from "@/components/harmonize/prior-data-intro";
 import { DataPictures, DesignSpace, YourData } from "@/components/harmonize/your-data";
 import { Callout } from "@/components/kit/callout";
@@ -290,6 +291,10 @@ export default function HarmonizePage() {
           onConfirm={() => dispatch({ type: "confirm" })}
           onRefit={(r) => file && void analyze(file, r.target, r)}
           onFile={(f) => void analyze(f)}
+          onMultiFileDone={() => {
+            void latest.refresh();
+            void campaign.refresh();
+          }}
         />
       ) : busy ? null : archived ? (
         <p className="text-body text-fg-muted">This campaign is archived, so it is read-only: no sheet can be uploaded. An organization admin can unarchive it from the campaign list.</p>
@@ -310,6 +315,21 @@ export default function HarmonizePage() {
         <>
           <PriorDataIntro />
           <UploadZone onFile={setDraftFile} disabled={busy} />
+          <Section
+            id="multi-file-packet"
+            title="Or harmonize a multi-file instrument packet"
+            description="Combine Ambr 15/250, DASGIP/MFCS, Nova FLEX2, and Vi-CELL BLU files with HarmonizeSpec before queuing analysis."
+          >
+            <MultiFileHarmonize
+              campaignId={id}
+              target={draftTarget}
+              disabled={busy}
+              onCompleted={() => {
+                void latest.refresh();
+                void campaign.refresh();
+              }}
+            />
+          </Section>
         </>
       )}
     </div>
@@ -333,6 +353,7 @@ function AnalysisView({
   onConfirm,
   onRefit,
   onFile,
+  onMultiFileDone,
 }: {
   analysis: PopulatedResult;
   stale: boolean;
@@ -350,6 +371,7 @@ function AnalysisView({
   onConfirm: () => void;
   onRefit: (r: ColumnRolesInput) => void;
   onFile: (f: File) => void;
+  onMultiFileDone: () => void;
 }) {
   const columns = columnsFromProvenance(analysis.provenance, roles);
   const report = analysis.validation;
@@ -435,13 +457,22 @@ function AnalysisView({
       />
 
       {archived ? null : (
-        <Section
-          id="replace"
-          title="Replace the data"
-          description="A new sheet replaces this campaign's base runs and discards its pending runs, awaiting or measured. If there are any, Kalos asks before replacing anything. The campaign setup stays and is applied to the new sheet."
-        >
-          <UploadZone onFile={onFile} disabled={busy} compact label="Upload a different run sheet" />
-        </Section>
+        <>
+          <Section
+            id="replace"
+            title="Replace the data"
+            description="A new sheet replaces this campaign's base runs and discards its pending runs, awaiting or measured. If there are any, Kalos asks before replacing anything. The campaign setup stays and is applied to the new sheet."
+          >
+            <UploadZone onFile={onFile} disabled={busy} compact label="Upload a different run sheet" />
+          </Section>
+          <Section
+            id="multi-file-packet"
+            title="Multi-file instrument packet"
+            description="Harmonize Ambr 15/250, DASGIP/MFCS, Nova FLEX2, and Vi-CELL BLU files directly into this campaign."
+          >
+            <MultiFileHarmonize campaignId={campaignId} target={analysis.target} disabled={busy} onCompleted={onMultiFileDone} />
+          </Section>
+        </>
       )}
     </div>
   );

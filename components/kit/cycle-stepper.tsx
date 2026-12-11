@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { useWorkspaceSelection } from "@/components/workspace/selection-context";
 import type { CycleStepState } from "@/lib/campaign-stage";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +23,8 @@ export function CycleStepper({
   active?: CycleStepState["key"];
   className?: string;
 }) {
+  const { inWorkspaceFrame } = useWorkspaceSelection();
+  if (inWorkspaceFrame && active != null) return null;
   return (
     <nav aria-label={round != null ? `Round ${round} cycle` : "Campaign cycle"} className={cn("w-full", className)}>
       <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3">

@@ -5,6 +5,7 @@ import { Link2 } from "lucide-react";
 import { Callout } from "@/components/kit/callout";
 import { PageHeader } from "@/components/kit/page-header";
 import { Section } from "@/components/kit/section";
+import { CloneScalePanel } from "@/components/scale/clone-scale-panel";
 import { CurrentStageControl } from "@/components/scale/current-stage-control";
 import { GatePanel, type EvidenceOption } from "@/components/scale/gate-panel";
 import { ReadoutTool } from "@/components/scale/readout-tool";
@@ -184,6 +185,14 @@ export default function CampaignScaleUpPage() {
           </ul>
         </Section>
       ) : null}
+
+      <Section
+        id="clones-and-drift"
+        title="Clones & passage drift"
+        description="Clone registry, cross-scale rank reversals, and passage/PDL drift strictly faceted by vessel scale."
+      >
+        <CloneScalePanel campaignId={id} analysis={latest.data?.has_data ? latest.data : null} readOnly={archived} />
+      </Section>
 
       <Section
         id="readout"

@@ -899,6 +899,12 @@ export type AnalyzeResult = Partial<Diagnostics> & {
   refusal?: ModelRefusal | null;
   /** Which held-out grouping drove the score (trust layer F05). Absent on older engines. */
   cv_grouping?: CvGrouping | null;
+  /** Coverage basis / calibration metadata surfaced by newer engine builds (e.g. `uncensored_model_held_out`). */
+  coverage_basis?: string | null;
+  cv_metric_basis?: string | null;
+  cqa_sobol_fill_ins?: number;
+  anonymized?: boolean;
+  harmonize?: Record<string, unknown> | null;
 };
 
 /** The engine's model verdict (`verdict`, trust layer F04). */
@@ -1793,11 +1799,15 @@ export async function listAllCampaignSummaries(
 // --- Setup: goal, bounds, linear constraints, target unit (GET/PUT /setup) ----
 
 export type LinearConstraint = { coefficients: Record<string, number>; op: "<=" | ">="; rhs: number };
+export type CqaConstraintInput = { column: string; lower?: number | null; upper?: number | null; hard?: boolean };
 export type SetupDoc = {
   goal: Goal;
   bounds: Record<string, { lo: number | null; hi: number | null }>;
   linear_constraints: LinearConstraint[];
   target_unit: string | null;
+  cqa_constraints?: CqaConstraintInput[];
+  lod?: number | null;
+  cqa_min_prob?: number | null;
 };
 export type SetupView = {
   campaign_id: string;
@@ -1832,6 +1842,9 @@ export type GateRecord = {
   auth_method?: string;
   decided_at: number;
   basis: "recorded";
+  override?: boolean;
+  override_reason?: string | null;
+  acknowledged_blockers?: unknown[] | null;
 };
 export type StageDef = {
   key: string;
@@ -1866,6 +1879,9 @@ export type ComputedEvidence =
       best_measured: { value: number | null; basis: "measured" } | null;
       reliability: { basis: string; method: string; spearman: number | null; ci95: [number, number] | null; spearman_floor: number | null; clears_floor: boolean | null; ci_excludes_zero: boolean | null; verdict?: string; not_judged_reason?: string | null } | null;
       promotion: { basis: string; passed: boolean; failures: string[]; summary: string } | null;
+      stage_scope?: { min_L?: number | null; max_L?: number | null; clones?: string[]; n_runs?: number; missing_volume_clones?: string[]; [key: string]: unknown } | null;
+      blockers?: ({ code?: string; kind?: string; severity?: string; clone?: string; scale_label?: string; message?: string; reason?: string } & Record<string, unknown>)[] | null;
+      divergence_flags?: ({ code?: string; clone?: string; severity?: string; message?: string } & Record<string, unknown>)[] | null;
     }
   | { available: false; basis: "computed"; code: string; reason: string; what_would_fix_it?: string };
 export type GateView = {
@@ -1913,7 +1929,7 @@ export const getGateHistory = (campaignId: string, gate: string, opts: { limit?:
 export const recordGateDecision = (
   campaignId: string,
   gate: string,
-  body: { decision: GateDecision; note: string; evidence?: GateEvidenceRef[] },
+  body: { decision: GateDecision; note: string; evidence?: GateEvidenceRef[]; override?: boolean; override_reason?: string },
 ): Promise<{ campaign_id: string; recorded: GateRecord; gate: GateView }> => call(`/api/campaigns/${enc(campaignId)}/gates/${enc(gate)}`, jsonInit("PUT", body));
 
 // --- Report: raw rows, result history + audit log, operating ranges ----------
@@ -1999,6 +2015,33 @@ export const getResultHistory = (
   return call<ResultHistory>(`/api/campaigns/${enc(campaignId)}/results/history${q.size ? `?${q}` : ""}`);
 };
 
+export type OperatingRangesFactor = {
+  feature: string;
+  low: number;
+  high: number;
+  design_low: number;
+  design_high: number;
+  basis: string;
+  nor_low?: number | null;
+  nor_high?: number | null;
+  par_low?: number | null;
+  par_high?: number | null;
+};
+
+export type OperatingRangesByScaleEntry = {
+  scale_L: number | string;
+  status: "computed" | "observed_only" | "not_computed" | string;
+  reason_code?: string;
+  n_measured_runs?: number;
+  measured_mean?: number | null;
+  measured_best?: number | null;
+  meets_threshold_count?: number;
+  par?: { probability?: number; ranges?: OperatingRangesFactor[]; fraction_meeting_rule?: number | null; [key: string]: unknown } | null;
+  nor?: { probability?: number; ranges?: OperatingRangesFactor[]; fraction_meeting_rule?: number | null; [key: string]: unknown } | null;
+  ranges?: OperatingRangesFactor[];
+  [key: string]: unknown;
+};
+
 export type OperatingRanges =
   | {
       campaign_id?: string;
@@ -2012,7 +2055,15 @@ export type OperatingRanges =
       model?: Record<string, unknown>;
       sampling?: Record<string, unknown>;
       anchor?: Record<string, unknown>;
-      ranges: { feature: string; low: number; high: number; design_low: number; design_high: number; basis: string }[];
+      ranges: OperatingRangesFactor[];
+      nor?: { ranges?: OperatingRangesFactor[]; fraction_of_design_space_meeting_rule?: number | null; [key: string]: unknown } | null;
+      par?: { ranges?: OperatingRangesFactor[]; fraction_of_design_space_meeting_rule?: number | null; [key: string]: unknown } | null;
+      by_scale?:
+        | OperatingRangesByScaleEntry[]
+        | Record<string, { nor?: unknown; par?: unknown; ranges?: OperatingRangesFactor[]; probability_meets_rule?: number | null; [key: string]: unknown }>
+        | null;
+      joint_feasibility?: { joint_method?: string; independence_caveat?: string; [key: string]: unknown } | null;
+      joint_method?: string | null;
       box?: Record<string, unknown>;
       fraction_of_design_space_meeting_rule: number | null;
       reliability?: Record<string, unknown>;
@@ -2021,7 +2072,10 @@ export type OperatingRanges =
   | { campaign_id?: string; status: "not_computed"; reason_code: string; reason: string; what_would_fix_it?: string; diagnostics?: Record<string, unknown> };
 
 /** Compute (write scope: it refits the GP and occupies the analysis slot; the proxy offers only this POST form) the model-based operating box, or the engine's not_computed reason. */
-export const computeOperatingRanges = (campaignId: string, body: { threshold: number; probability: number }): Promise<OperatingRanges> =>
+export const computeOperatingRanges = (
+  campaignId: string,
+  body: { threshold: number; probability: number; calibrate_uncertainty?: boolean },
+): Promise<OperatingRanges> =>
   call<OperatingRanges>(`/api/campaigns/${enc(campaignId)}/operating-ranges`, jsonInit("POST", { ...body, basis: "target" }));
 
 // --- Multi-file packet harmonization (kalos/api/routers/harmonize.py) ------

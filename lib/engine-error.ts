@@ -65,6 +65,18 @@ const KNOWN: Record<string, (limitMb?: number) => EngineMessage> = {
   job_cancelled: () => ({ message: "The analysis was cancelled. Nothing was changed.", signIn: false }),
   not_found: () => ({ message: "That campaign or run does not exist, or you do not have access to it.", signIn: false }),
   sheet_not_found: () => ({ message: "That worksheet is not in this file. Choose one from the list.", signIn: false }),
+  ambiguous_feed_mode: () => ({
+    message: "The feed column could be cumulative or bolus. Select cumulative or bolus explicitly before harmonizing.",
+    signIn: false,
+  }),
+  external_llm_denied: () => ({
+    message: "Tenant policy disables external LLM calls for spec drafting. Switch to offline deterministic mode.",
+    signIn: false,
+  }),
+  gate_blocked: () => ({
+    message: "Critical stage-gate blockers are unresolved. Review the blockers or supply an explicit written override.",
+    signIn: false,
+  }),
 };
 
 /** A bare machine code: lowercase words joined by underscores, no spaces. */

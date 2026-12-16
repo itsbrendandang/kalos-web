@@ -1,6 +1,5 @@
 import { Disclosure } from "@/components/kit/disclosure";
 import { PageHeader } from "@/components/kit/page-header";
-import { Section } from "@/components/kit/section";
 import { TwinTool } from "@/components/twin/twin-tool";
 
 /**
@@ -12,19 +11,13 @@ import { TwinTool } from "@/components/twin/twin-tool";
  */
 export default function TwinPage() {
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title="Digital twin"
-        description="Fit a fed-batch model to the time courses of your past runs, then see what it predicts for a run you have not made yet. Predictions are always labelled as predictions."
+        description="Fit a fed-batch model to the time courses of your past runs, then see what it predicts for a run you have not made yet. The engine flags proposed runs outside what the past runs cover, and refuses when the data cannot support an answer."
       />
-      <Section
-        id="twin"
-        title="Predict the next run"
-        description="Upload biomass, substrate, product and feed rate over time for a few past runs, then describe the runs you are considering. The engine predicts each one, flags any that fall outside what the past runs cover, and refuses when the data cannot support an answer."
-      >
-        <TwinTool />
-        <MethodNote />
-      </Section>
+      <TwinTool />
+      <MethodNote />
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { Play, Plus, Trash2 } from "lucide-react";
 import { Callout } from "@/components/kit/callout";
 import { Disclosure } from "@/components/kit/disclosure";
 import { ElapsedProgress } from "@/components/kit/job-progress";
-import { Panel } from "@/components/kit/section";
 import { ExampleBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -211,8 +210,8 @@ export function TwinTool() {
   }
 
   return (
-    <Panel className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
+    <div className="flex flex-col">
+      <div className="k-section flex flex-col gap-2">
         <h3 className="flex flex-wrap items-center gap-2 text-heading text-fg">
           Past runs
           {example ? <ExampleBadge /> : null}
@@ -256,7 +255,7 @@ export function TwinTool() {
         <>
           <RunsSummary runs={runs} />
 
-          <div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
+          <div className="k-section grid gap-4 sm:grid-cols-2">
             <Field label="These runs are" hint={example ? "The example is simulated, so this cannot be changed." : "Kalos does not guess. Predictions are labelled by what you state here."}>
               <Select value={kind} onValueChange={(v) => setKind(v === "measured" || v === "synthetic_reference" ? v : null)} disabled={example}>
                 <SelectTrigger className="w-full" aria-label="These runs are">
@@ -276,7 +275,7 @@ export function TwinTool() {
             </Field>
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-border pt-6">
+          <div className="k-section flex flex-col gap-3">
             <div>
               <h3 className="text-heading text-fg">Proposed runs</h3>
               <p className="mt-0.5 max-w-[68ch] text-body text-fg-muted">
@@ -297,7 +296,7 @@ export function TwinTool() {
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-6">
+          <div className="k-section flex flex-wrap items-center gap-3">
             <Button onClick={submit} disabled={!attempt.ok}>
               <Play />
               Fit and predict
@@ -306,35 +305,35 @@ export function TwinTool() {
           </div>
         </>
       ) : null}
-    </Panel>
+    </div>
   );
 }
 
 /** What was read from the sheet: counts and the sheet's own first and last values, nothing derived. */
 function RunsSummary({ runs }: { runs: SheetRun[] }) {
   return (
-    <div className="overflow-x-auto border-t border-border pt-6">
-      <table className="w-full text-body">
-        <caption className="mb-2 text-left text-label text-fg">
+    <div className="k-section overflow-x-auto">
+      <table className="k-table">
+        <caption className="mb-1 text-left text-label text-fg">
           Read from the sheet: {runs.length} {runs.length === 1 ? "run" : "runs"}
         </caption>
         <thead>
-          <tr className="border-b border-border text-left text-label text-fg-muted">
-            <th scope="col" className="py-2 pr-4 font-medium">Run</th>
-            <th scope="col" className="py-2 pr-4 text-right font-medium">Time points</th>
-            <th scope="col" className="py-2 pr-4 text-right font-medium">Last time (h)</th>
-            <th scope="col" className="py-2 pr-4 text-right font-medium">Starting volume (L)</th>
-            <th scope="col" className="py-2 text-right font-medium">Last product value (g/L)</th>
+          <tr>
+            <th scope="col">Run</th>
+            <th scope="col" className="num">Time points</th>
+            <th scope="col" className="num">Last time (h)</th>
+            <th scope="col" className="num">Starting volume (L)</th>
+            <th scope="col" className="num">Last product value (g/L)</th>
           </tr>
         </thead>
         <tbody>
           {runs.map((r) => (
-            <tr key={r.label} className="border-b border-line last:border-0">
-              <td className="py-2 pr-4 text-fg">{r.label}</td>
-              <td className="py-2 pr-4 text-right tabular-nums text-fg">{formatValue(r.t_h.length, { quantity: "count" }).text}</td>
-              <td className="py-2 pr-4 text-right tabular-nums text-fg">{formatValue(r.t_h[r.t_h.length - 1], { quantity: "setting" }).value}</td>
-              <td className="py-2 pr-4 text-right tabular-nums text-fg">{formatValue(r.v0_l, { quantity: "setting" }).value}</td>
-              <td className="py-2 text-right tabular-nums text-fg">{formatValue(r.product_g_l[r.product_g_l.length - 1]).value}</td>
+            <tr key={r.label}>
+              <td className="text-fg">{r.label}</td>
+              <td className="num text-fg">{formatValue(r.t_h.length, { quantity: "count" }).text}</td>
+              <td className="num text-fg">{formatValue(r.t_h[r.t_h.length - 1], { quantity: "setting" }).value}</td>
+              <td className="num text-fg">{formatValue(r.v0_l, { quantity: "setting" }).value}</td>
+              <td className="num text-fg">{formatValue(r.product_g_l[r.product_g_l.length - 1]).value}</td>
             </tr>
           ))}
         </tbody>

@@ -1,85 +1,78 @@
 # Kalos web design system
 
-Calm, light first, with full dark mode: a cool grey canvas, white cards and panels, hairline rules, big clear numbers, plain-language verdicts first, method details one click down.
-Every value below is quoted from `app/globals.css`, which is the single source of truth.
+Warm, editorial, technical and restrained: a warm paper canvas, charcoal ink, hairline rules, numbers in a tabular mono, plain-language verdicts first and method details one click down.
+The app is a workspace, not a dashboard: a nav rail, a campaign sidebar, one dominant plot or table, a detail inspector and a runs panel.
+Every value below is quoted from `app/globals.css`, which is the single source of truth for color.
 If this file and the CSS disagree, the CSS wins.
+
+The palette, the region layout and the charcoal-fill navigation come from agent-test (MIT license, copyright team GLHF contributors).
+Kalos copies token values and layout ideas only, not its code, mascots or app logic; `app/design/README.md` records the attribution and the two places Kalos departs from it.
 
 ## Token architecture
 
-- Tokens live only in `app/globals.css`.
+- Color tokens live only in `app/globals.css`.
   Components never hard-code a color, and never read a token that is not defined there.
+- Everything that is not a color lives in `app/design/` (typography, layout, controls, navigation, tables, charts, inspector, motion, and `chart.ts` for SVG code); `app/globals.css` imports those files. See `app/design/README.md`.
 - `:root` holds the light values and `.dark` overrides them.
   Dark mode is a `dark` class on `<html>`, set before first paint by the inline script in `app/layout.tsx` and changed through `hooks/use-theme.ts`.
-  It does not follow the OS media query directly, so every `dark:` utility follows the in-app choice (Light, Dark or System, set in Settings or the workspace menu).
-- `@theme inline` maps each token to a Tailwind utility (`bg-surface`, `bg-selected`, `bg-ink`, `text-ink-fg`, `text-fg-muted`, `border-border`, `bg-accent`, `text-good`, `bg-chart-3`).
-  The same block sets `--font-sans` and `--font-mono`.
-- A second `@theme` block defines the type roles and zeroes the rest of the shadow scale.
+- `@theme inline` maps each token to a Tailwind utility (`bg-surface`, `bg-nav`, `bg-hover`, `border-edge`, `border-line`, `bg-ink`, `text-ink-fg`, `bg-brand`, `text-fg-muted`, `text-good`, `bg-chart-3`) and sets `--font-sans`, `--font-mono` and `--font-display`.
 - `__tests__/contrast.test.ts` parses `app/globals.css` and checks WCAG contrast for every text and UI pair in both themes.
   Keep values as `oklch()` literals or `var()` references, and keep braces out of comments inside the token blocks.
-- Fonts are Geist (UI and text) and Geist Mono (code-like values only), self-hosted from `app/fonts/` with `next/font/local`.
-  Both are SIL OFL 1.1, see `app/fonts/GEIST-LICENSE.txt`.
-  `__tests__/self-hosted-fonts.test.ts` fails the build on any `next/font/google` use.
+- Fonts are Geist (UI and text), Geist Mono (numbers, ids, timestamps, code) and Bricolage Grotesque (the wordmark and `text-display` headings only), self-hosted from `app/fonts/` with `next/font/local`.
+  All three are SIL OFL 1.1, see `app/fonts/GEIST-LICENSE.txt` and `app/fonts/BRICOLAGE-LICENSE.txt`.
+  `__tests__/self-hosted-fonts.test.ts` pins the files to their upstream blobs and fails on any `next/font/google` use.
 
 ## Neutrals
 
-A cool grey canvas, white surfaces, soft ink text.
+| Token | Light | Dark | Role |
+| --- | --- | --- | --- |
+| `--bg` | `oklch(0.9758 0.0054 95.1)` | `oklch(0.2393 0.0058 91.6)` | Canvas: the workspace and the inspector |
+| `--nav` | `oklch(0.9512 0.008 98.88)` | `oklch(0.2637 0.0092 97.69)` | The nav rail and the campaign sidebar |
+| `--surface` | `oklch(0.9913 0.0029 84.56)` | `oklch(0.2843 0.009 97.66)` | Inputs, popovers, dialogs, the command palette |
+| `--hover` | `oklch(0.9273 0.0109 95.17)` | `oklch(0.3387 0.0153 101.96)` | Hover fill, the selected table row (`--selected`) |
+| `--edge` | `oklch(0.8938 0.011 95.18)` | `oklch(0.438 0.0179 94.43)` | Region and panel edges (`--border`) |
+| `--line` | `oklch(0.9276 0.0096 93.57)` | `oklch(0.3788 0.017 93.22)` | Hairline between rows inside a region |
+| `--edge-strong` | `oklch(0.6291 0.0089 98.96)` | `oklch(0.6537 0.0255 90.83)` | Axis lines, the hovered resize handle |
+| `--border-input` | `oklch(0.58 0.009 99)` | `oklch(0.6537 0.0255 90.83)` | Control boundaries, 3:1 on every surface |
+| `--fg` | `oklch(0.2592 0.0055 106.78)` | `oklch(0.9517 0.0137 92.98)` | Primary text |
+| `--fg-muted` | `oklch(0.5058 0.0094 99.02)` | `oklch(0.798 0.0185 92.72)` | Secondary text, 4.5:1 on every surface |
+
+## Ink and brand
 
 | Token | Light | Dark | Role |
 | --- | --- | --- | --- |
-| `--bg` | `oklch(0.979 0 0)` | `oklch(0.17 0.006 270)` | Canvas: page and sidebar |
-| `--surface` | `oklch(1 0 0)` | `oklch(0.2 0.006 270)` | Top bar, cards, panels, popovers, inputs |
-| `--subtle` | `oklch(0.956 0.003 286)` | `oklch(0.235 0.007 270)` | Quiet fills: hover, table header |
-| `--selected` | `oklch(0.935 0.004 286)` | `oklch(0.27 0.008 270)` | The selected sidebar row |
-| `--border` | `oklch(0.935 0.004 286)` | `oklch(0.3 0.008 270)` | Hairline rules and card borders |
-| `--border-strong` | `oklch(0.884 0.008 286)` | `oklch(0.38 0.01 270)` | Emphasized dividers, hovered controls |
-| `--border-input` | `oklch(0.6 0.008 286)` | `oklch(0.56 0.01 270)` | Control boundaries (3:1 on every surface) |
-| `--fg` | `oklch(0.298 0.002 68)` | `oklch(0.95 0.005 90)` | Primary text |
-| `--fg-muted` | `oklch(0.499 0.013 286)` | `oklch(0.72 0.01 270)` | Secondary text (passes 4.5:1 on every surface, `--selected` included) |
+| `--ink` | `var(--fg)` | `same as light` | Primary button fill, the active rail item |
+| `--ink-fg` | `var(--surface)` | `var(--bg)` | Text on ink |
+| `--brand` | `oklch(0.916 0.1213 110.6)` | `oklch(0.3948 0.0567 115.37)` | Muted yellow-green fill behind `--fg` text only: the current sidebar row, `.k-mark` |
+| `--focus` | `var(--ink)` | `oklch(0.916 0.1213 110.6)` | Focus ring |
 
-## Ink
+The primary action is ink. There is one highlight, `--brand`, and it is only ever a fill behind charcoal text; it is never text, a border or a chart series.
+There is no indigo or violet anywhere. `--accent` is kept as an alias of `--ink` so older components resolve.
 
-A dark fill (light in dark mode) for the active section pill in the top bar.
-It is navigation, never status and never data.
+## Elevation and radius
 
-| Token | Light | Dark |
-| --- | --- | --- |
-| `--ink` | `oklch(0.298 0.002 68)` | `oklch(0.95 0.005 90)` |
-| `--ink-fg` | `oklch(1 0 0)` | `oklch(0.17 0.006 270)` |
-
-`--ink-fg` on `--ink` clears 4.5:1 and `--ink` clears 3:1 on `--bg` and `--surface` (`__tests__/contrast.test.ts`).
-
-## Elevation
-
-None. Nothing casts a shadow: not cards, not menus, popovers, dialogs or the mobile sheet.
-The look is flat and quiet: separation comes from the step between the grey canvas and white surfaces, hairline borders and whitespace.
-Overlays are white surfaces with a hairline border (dialogs also dim the page behind them).
-
-## Accent
-
-An indigo-violet, used for the primary action, links, focus, and the model's proposal.
-It is never used for status.
-
-| Token | Light | Dark |
-| --- | --- | --- |
-| `--accent` | `oklch(0.48 0.16 285)` | `oklch(0.72 0.13 285)` |
-| `--accent-hover` | `oklch(0.43 0.16 285)` | `oklch(0.78 0.11 285)` |
-| `--accent-soft` | `oklch(0.95 0.024 285)` | `oklch(0.29 0.06 285)` |
-| `--accent-fg` | `oklch(1 0 0)` | `oklch(0.17 0.02 285)` |
-| `--ring` | `var(--accent)` | `var(--accent)` |
-
-In dark mode the accent is a light fill on a dark page, so the label on it (`--accent-fg`) is dark ink.
-There is one focus ring everywhere: `:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }`.
+No shadows on regions, panels or cards: the Tailwind shadow scale is zeroed in `app/design/layout.css`.
+Separation is the step between `--nav` and `--bg`, hairline edges and whitespace.
+Radii are 8px for controls (`--radius-control`), 12px for panels (`--radius-panel`) and 4px for small marks (`--radius-small`).
 
 ## Status
 
-State only, never a chart series, and always paired with a word or an icon, never color alone.
-Warn and bad surfaces are for things the user must act on.
+State only, never a chart series, always paired with a word or an icon.
 
-| Token | Light | Dark |
-| --- | --- | --- |
-| `--good` / `--good-soft` | `oklch(0.5 0.12 150)` / `oklch(0.95 0.04 150)` | `oklch(0.76 0.13 150)` / `oklch(0.28 0.05 150)` |
-| `--warn` / `--warn-soft` | `oklch(0.52 0.11 70)` / `oklch(0.96 0.04 85)` | `oklch(0.8 0.12 75)` / `oklch(0.29 0.045 75)` |
-| `--bad` / `--bad-soft` | `oklch(0.52 0.17 25)` / `oklch(0.955 0.02 25)` | `oklch(0.72 0.15 25)` / `oklch(0.29 0.06 25)` |
+| Token | Light | Dark | Role |
+| --- | --- | --- | --- |
+| `--good` | `oklch(0.429 0.0993 155.57)` | `oklch(0.8452 0.0925 157.74)` | Text and icon |
+| `--good-soft` | `oklch(0.929 0.0477 160.46)` | `oklch(0.3314 0.0466 156.94)` | Fill behind it |
+| `--warn` | `oklch(0.4408 0.1022 61.22)` | `oklch(0.8669 0.0905 77.03)` | Text and icon |
+| `--warn-soft` | `oklch(0.9294 0.0584 75.36)` | `oklch(0.343 0.0453 73.3)` | Fill behind it |
+| `--bad` | `oklch(0.4443 0.1692 27.7)` | `oklch(0.8208 0.1006 19.45)` | Text and icon |
+| `--bad-soft` | `oklch(0.925 0.038 18)` | `oklch(0.3267 0.0448 19.77)` | Fill behind it |
+| `--info` | `oklch(0.4276 0.1197 256.82)` | `oklch(0.8396 0.0798 259.62)` | Text and icon |
+| `--info-soft` | `oklch(0.9297 0.0282 256.49)` | `oklch(0.3443 0.0484 255.86)` | Fill behind it |
+| `--neutral` | `oklch(0.4341 0.0117 72.51)` | `oklch(0.8431 0.0202 87.53)` | Text and icon |
+| `--neutral-soft` | `oklch(0.9248 0.0125 91.52)` | `oklch(0.345 0.0141 89.87)` | Fill behind it |
+
+> The sections from here down predate the warm system and have not all been re-verified against it; where they name a value, `app/globals.css` and `app/design/` win.
 
 ## Chart tokens
 
@@ -157,30 +150,20 @@ Binding spec: `VIZ_SPEC.md` (viz-research, kept outside the repo at `~/.kalos-de
 
 ## App frame
 
-- The frame (`components/shell/app-shell.tsx`):
-  - **Top bar**, 56px, `bg-surface` with a hairline bottom border (the `banner` landmark): the Kalos wordmark left,
-    the section pills centred (`Sections` navigation: Campaigns -> `/`, Scale-up -> `/scale-up`; the current one is
-    `bg-ink text-ink-fg rounded-full` with `aria-current="page"`, the others `text-fg-muted` with a `bg-subtle` hover),
-    then Settings and the workspace menu (theme, security, members, sign out) on the right.
-  - **Sidebar**, 256px, on the `--bg` canvas with a hairline right border (`Sidebar` complementary, `Primary`
-    navigation): the campaign switcher, then inside a campaign its Overview, the numbered
-    **1 Harmonize, 2 Predict, 3 Validate** steps with the engine's stage state, Report and the campaign's Scale-up
-    track; outside a campaign, recent campaigns. The current row is `bg-selected`; others are muted with a
-    `bg-subtle` hover.
-  - **The page**, on the canvas, max width 1120px.
-  - **Assistant slot**: `AppShell`'s `assistant` prop renders a 360px `bg-surface` column at `xl` widths, only inside
-    `/campaigns/[id]` (elsewhere it is dropped). `components/shell/assistant-panel.tsx` fills it: an
-    `<aside aria-label="Assistant">` with the engine guide's next step (`GET /api/assist/next`, no language model
-    needed) and a search over the campaign's own records (`GET /api/campaigns/{id}/search`), labelled as records,
-    never generated text. Free-text Ask is not offered: the proxy does not forward `POST /api/assist/ask`.
-  - On phones the top bar keeps the wordmark, a menu button and the workspace menu; the pills, Settings and the
-    sidebar move into a sheet.
-- The cycle motif is the numbered step badge (`components/kit/cycle-stepper.tsx`): filled ink with a check when done,
-  an accent ring when current, a hairline circle when upcoming. Never mark a step done without the engine's detail.
-- Every engine number on a campaign surface carries a quiet `SourceLine` (`components/kit/source-line.tsx`):
-  dataset, time, engine version, provenance hash; missing parts read n/a.
-- Long engine work uses `JobProgress` (engine-reported stages, for upload jobs) or `ElapsedProgress` (a timer and an
-  honest note, for synchronous calls with no stage reporting). Never a fake percentage.
+`components/shell/app-shell.tsx`. Region sizes are variables in `app/design/layout.css`.
+
+| Region | Size | Behavior |
+| --- | --- | --- |
+| Nav rail | 56px (`--rail-w`) | Sections, search and settings. The current item is an ink fill. Under 768px it becomes the top bar. |
+| Campaign sidebar | 232px default, 200 to 260px | Campaign switcher and the round's steps. The current row is a `--brand` fill. Collapsible and resizable; a drawer under 1024px. |
+| Workspace | the rest | One dominant plot or table per page, scrolled independently. |
+| Inspector | 340px default, 300 to 380px | Selection and Guide tabs. Collapsible and resizable; beside the workspace from 1200px, a drawer below. |
+| Runs panel | 220px default | The campaign's started runs, collapsible and resizable, with a sticky header and CSV export. |
+| Region header | 48px (`--header-h`) | Every region starts with the same row. |
+
+Open or collapsed state and the widths persist in `localStorage` under `kalos.shell.*` (`components/shell/use-layout-pref.ts`).
+The command palette (`Cmd/Ctrl+K`, `components/shell/command-palette.tsx`) goes to any page, campaign or theme.
+`/dev/gallery` shows the tokens, type, controls, table, chart marks and states on the real CSS; it returns 404 in production builds.
 
 ## Layout
 

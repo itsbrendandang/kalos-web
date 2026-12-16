@@ -1,0 +1,89 @@
+{
+ "_note": "kalos-engine bioprocess_twin_report output for its two-vessel synthetic body with instruments named (tests/twins/test_twins_instruments.py _named); only the instruments block and each prediction's label, vessel and instrument are kept.",
+ "instruments": {
+  "stated": [
+   {
+    "key": "sartorius_ambr_15_cell_culture",
+    "catalogue_id": "sartorius-ambr-15-cell-culture",
+    "manufacturer": "Sartorius",
+    "model": "ambr 15 cell culture",
+    "device_type": "automated micro bioreactor system",
+    "vessel": "microbioreactor",
+    "software_access": "vendor_software_only",
+    "hardware_evidence": "vendor_claim_only",
+    "source_url": "https://www.sartorius.com/en/products/fermentation-bioreactors/ambr-multi-parallel-bioreactors/ambr-15-cell-culture",
+    "label": "Sartorius ambr 15 cell culture",
+    "vessel_label": "microbioreactor",
+    "software_access_label": "vendor software only",
+    "hardware_evidence_label": "vendor claim only",
+    "route_listed": false,
+    "handoff_note": "The catalogue found only the vendor's own software, with no route another program could call. A proposed run has to be entered on the instrument by hand.",
+    "runs": [
+     "run-0"
+    ],
+    "proposed": [],
+    "vessel_notes": [
+     "The vessel is stated as shake flask; Kalos files the Sartorius ambr 15 cell culture under microbioreactor. The stated vessel is the one used."
+    ]
+   },
+   {
+    "key": "sartorius_ambr_250_high_throughput",
+    "catalogue_id": "sartorius-ambr-250-high-throughput",
+    "manufacturer": "Sartorius",
+    "model": "ambr 250 high throughput",
+    "device_type": "automated mini bioreactor system",
+    "vessel": "bench_bioreactor",
+    "software_access": "vendor_remote_api",
+    "hardware_evidence": "outcome_measured",
+    "source_url": "https://europepmc.org/article/PMC/PMC12779186",
+    "label": "Sartorius ambr 250 high throughput",
+    "vessel_label": "bench bioreactor",
+    "software_access_label": "vendor remote API",
+    "hardware_evidence_label": "an outcome was measured on hardware",
+    "route_listed": true,
+    "handoff_note": "The catalogue lists a route another program could call. Kalos has not tested it and does not use it: a proposed run still has to be set up on the instrument by a person or by your own integration.",
+    "runs": [
+     "run-3"
+    ],
+    "proposed": [
+     "bench"
+    ],
+    "vessel_notes": []
+   }
+  ],
+  "n_runs_unstated": 3,
+  "proposed_unstated": [
+   "pilot",
+   "unstated"
+  ],
+  "catalogue": {
+   "name": "OpenRSI Instrument Hall inventory",
+   "url": "https://di-omics.github.io/autonomous-lab-instruments/",
+   "repository": "https://github.com/di-omics/autonomous-lab-instruments",
+   "commit": "5e04f51593d033afdb77d59703afe18e8a7440dc",
+   "generated": "12 Dec 2026",
+   "license": "MIT"
+  },
+  "note": "Instrument facts are copied from a public catalogue and have not been checked by Kalos. Kalos has no driver for any instrument and sends nothing to one. Naming an instrument changes no prediction."
+ },
+ "predictions": [
+  {
+   "label": "bench",
+   "vessel": "bench_bioreactor",
+   "instrument": "sartorius_ambr_250_high_throughput",
+   "status": "predicted"
+  },
+  {
+   "label": "unstated",
+   "vessel": null,
+   "instrument": null,
+   "status": "predicted"
+  },
+  {
+   "label": "pilot",
+   "vessel": "pilot_bioreactor",
+   "instrument": null,
+   "status": "predicted"
+  }
+ ]
+}

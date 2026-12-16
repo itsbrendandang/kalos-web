@@ -18,6 +18,7 @@ import {
   CHANNEL_LABEL,
   dataKindPhrase,
   identifiabilityPhrase,
+  instrumentName,
   stageName,
   vesselName,
   type Channel,
@@ -231,8 +232,8 @@ function RankTable({ predictions, level, current, onSelect }: { predictions: Twi
   /** The engine's unrounded values, one row per proposed run. */
   const csv = () =>
     downloadCsv("twin-proposed-runs.csv", [
-      ["proposed_run", "vessel", "status", "kind", "wet_lab_verified", "final_product_g_L", "band_lower", "band_upper", "band_level", "final_biomass_g_L", "final_volume_L", "outside_fitted_range"],
-      ...predictions.map((p) => [p.label, p.vessel ?? "", p.status, p.kind, String(p.wet_lab_verified), p.final.P?.central ?? null, p.final.P?.lower ?? null, p.final.P?.upper ?? null, p.level, p.final.X?.central ?? null, p.final_volume_l, p.extrapolation.join("; ")]),
+      ["proposed_run", "vessel", "instrument", "status", "kind", "wet_lab_verified", "final_product_g_L", "band_lower", "band_upper", "band_level", "final_biomass_g_L", "final_volume_L", "outside_fitted_range"],
+      ...predictions.map((p) => [p.label, p.vessel ?? "", p.instrument ?? "", p.status, p.kind, String(p.wet_lab_verified), p.final.P?.central ?? null, p.final.P?.lower ?? null, p.final.P?.upper ?? null, p.level, p.final.X?.central ?? null, p.final_volume_l, p.extrapolation.join("; ")]),
     ]);
   return (
     <section aria-labelledby="twin-rank-title" className="k-section flex flex-col gap-1">
@@ -247,6 +248,7 @@ function RankTable({ predictions, level, current, onSelect }: { predictions: Twi
             <tr>
               <th scope="col">Proposed run</th>
               <th scope="col">Vessel</th>
+              <th scope="col">Instrument</th>
               <th scope="col" className="num">Final product, predicted</th>
               <th scope="col" className="num">{bandLabel(level)}</th>
               <th scope="col" className="num">Final biomass, predicted</th>
@@ -261,6 +263,7 @@ function RankTable({ predictions, level, current, onSelect }: { predictions: Twi
                   <tr key={p.label}>
                     <td className="text-fg">{p.label}</td>
                     <td className={p.vessel ? "text-fg" : "text-fg-muted"}>{vesselName(p.vessel)}</td>
+                    <td className={p.instrument ? "text-fg" : "text-fg-muted"}>{instrumentName(p.instrument)}</td>
                     <td colSpan={5} className="text-fg-muted" style={{ whiteSpace: "normal" }}>
                       Not judged. {p.reason} {p.fix ? `To fix: ${p.fix}.` : ""}
                     </td>
@@ -273,6 +276,7 @@ function RankTable({ predictions, level, current, onSelect }: { predictions: Twi
                 <tr key={p.label} data-clickable="true" aria-selected={p.label === current} onClick={() => onSelect(p.label)}>
                   <td className="text-fg">{p.label}</td>
                   <td className={p.vessel ? "text-fg" : "text-fg-muted"}>{vesselName(p.vessel)}</td>
+                  <td className={p.instrument ? "text-fg" : "text-fg-muted"}>{instrumentName(p.instrument)}</td>
                   <td className="num text-fg">{product.central}</td>
                   <td className="num text-fg-muted">{product.band ?? "n/a"}</td>
                   <td className="num text-fg">{biomass.central}</td>
@@ -307,7 +311,10 @@ function RankTable({ predictions, level, current, onSelect }: { predictions: Twi
   );
 }
 
-/** The fit and the selected proposed run, label and value on one baseline: the inspector's Selection tab in the shell. */
+/**
+ * The selected proposed run first (what the scientist is deciding on), then the fit behind it, label and value on one
+ * baseline: the inspector's Selection tab in the shell.
+ */
 function FitInspector({ report, current, level }: { report: TwinReport; current: TwinPrediction | null; level: number }) {
   const t = report.twin;
   const params = Object.entries(t.parameters ?? {});
@@ -318,18 +325,10 @@ function FitInspector({ report, current, level }: { report: TwinReport; current:
     </div>
   );
   const sans = (text: string) => <span className="font-sans">{text}</span>;
+  const instrument = current?.instrument ? (report.instruments?.stated.find((i) => i.key === current.instrument) ?? null) : null;
+  const catalogue = report.instruments?.catalogue ?? null;
   return (
     <section aria-label="Fit details" className="flex flex-col text-body print:hidden">
-      <div className="border-b border-edge px-3 py-3">
-        <h3 className="text-label text-fg">Fit</h3>
-        <dl className="mt-1.5">
-          {kv("Runs fitted", formatValue(report.runs.length, { quantity: "count" }).text)}
-          {kv("Data", sans(report.data_kinds.length === 1 ? (report.data_kinds[0] === "measured" ? "measured" : "simulated") : "mixed"))}
-          {kv("Parameters pinned down", sans(t.identifiability ?? "not reported"))}
-          {t.fit_nrmse != null ? kv("Fit error (normalised RMSE)", formatValue(t.fit_nrmse, { fallbackSigFigs: 3 }).value) : null}
-          {kv("Feed concentration", formatValue(report.model.s_feed_g_l, { quantity: "setting", unit: "g/L" }).text)}
-        </dl>
-      </div>
       {current ? (
         <div className="border-b border-edge px-3 py-3">
           <h3 className="truncate text-label text-fg">{current.label}</h3>
@@ -341,10 +340,48 @@ function FitInspector({ report, current, level }: { report: TwinReport; current:
             })}
             {kv("Final volume", formatValue(current.final_volume_l, { quantity: "setting", unit: "L" }).text)}
             {kv("Vessel", sans(vesselName(current.vessel).toLowerCase()))}
+            {kv("Instrument", sans(current.instrument ? instrumentName(current.instrument) : "not named"))}
             {kv("Inside the fitted range", sans(current.extrapolation.length === 0 ? "yes" : "no"))}
           </dl>
+          {instrument && catalogue ? (
+            <div className="mt-3 border-t border-edge pt-3">
+              <h4 className="text-label text-fg">Getting it onto the instrument</h4>
+              <dl className="mt-1.5">
+                {kv("Software access", sans(instrument.software_access_label))}
+                {kv("Evidence on real hardware", sans(instrument.hardware_evidence_label))}
+              </dl>
+              <p className="mt-2 text-caption text-fg">{instrument.handoff_note}</p>
+              {instrument.vessel_notes.map((n) => (
+                <p key={n} className="mt-1.5 text-caption text-fg-muted">
+                  {n}
+                </p>
+              ))}
+              <p className="mt-1.5 text-caption text-fg-muted">
+                From the{" "}
+                <a className="k-link" href={catalogue.url} target="_blank" rel="noreferrer">
+                  {catalogue.name}
+                </a>{" "}
+                ({catalogue.generated}, {catalogue.license});{" "}
+                <a className="k-link" href={instrument.source_url} target="_blank" rel="noreferrer">
+                  its source for this entry
+                </a>
+                . Kalos has not checked these claims, has no driver for any instrument and sends nothing to one. Naming an instrument does
+                not change the prediction.
+              </p>
+            </div>
+          ) : null}
         </div>
       ) : null}
+      <div className="border-b border-edge px-3 py-3">
+        <h3 className="text-label text-fg">Fit</h3>
+        <dl className="mt-1.5">
+          {kv("Runs fitted", formatValue(report.runs.length, { quantity: "count" }).text)}
+          {kv("Data", sans(report.data_kinds.length === 1 ? (report.data_kinds[0] === "measured" ? "measured" : "simulated") : "mixed"))}
+          {kv("Parameters pinned down", sans(t.identifiability ?? "not reported"))}
+          {t.fit_nrmse != null ? kv("Fit error (normalised RMSE)", formatValue(t.fit_nrmse, { fallbackSigFigs: 3 }).value) : null}
+          {kv("Feed concentration", formatValue(report.model.s_feed_g_l, { quantity: "setting", unit: "g/L" }).text)}
+        </dl>
+      </div>
       {params.length > 0 ? (
         <div className="border-b border-edge px-3 py-3">
           <h3 className="text-label text-fg">Fitted parameters</h3>

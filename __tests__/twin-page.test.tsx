@@ -13,6 +13,7 @@ vi.mock("next/link", () => ({
 
 import TwinPage from "@/app/twin/page";
 import type { TwinReport } from "@/lib/twin";
+import instrumentsJson from "./fixtures/twin-instruments.json";
 import reportJson from "./fixtures/twin-report.json";
 import scaleUpJson from "./fixtures/twin-scale-up.json";
 
@@ -155,6 +156,32 @@ describe("Digital twin page", () => {
     const held = screen.getByRole("columnheader", { name: "Held-out bench bioreactor run" }).closest("table")!;
     expect(within(held).getAllByRole("row")).toHaveLength(1 + c.per_run.length);
     expect(document.body.textContent?.replace(/not a calibrated interval/g, "")).not.toMatch(/calibrated/i);
+  });
+
+  it("shows what the catalogue says about the named instrument, and that Kalos sends nothing to it", async () => {
+    const named = instrumentsJson.instruments.stated.find((i) => i.key === "sartorius_ambr_250_high_throughput")!;
+    const top = report.predictions.find((p) => p.status === "predicted")!;
+    answer = () =>
+      json({
+        ...fresh(report),
+        instruments: instrumentsJson.instruments,
+        predictions: report.predictions.map((p) => (p.label === top.label ? { ...p, instrument: named.key } : p)),
+      });
+    await loadExampleAndRun();
+    const block = (await screen.findByRole("heading", { name: "Getting it onto the instrument" })).parentElement!;
+    expect(within(block).getByText(named.software_access_label)).toBeTruthy();
+    expect(within(block).getByText(named.handoff_note)).toBeTruthy();
+    expect(within(block).getByText(/has no driver for any instrument and sends nothing to one/)).toBeTruthy();
+    expect(within(block).getByRole("link", { name: "its source for this entry" }).getAttribute("href")).toBe(named.source_url);
+    // Named on one run only: the table says so for it and "Not named" for the rest.
+    expect(screen.getAllByText(named.label).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Not named").length).toBe(report.predictions.length - 1);
+  });
+
+  it("shows no instrument block when none is named", async () => {
+    await loadExampleAndRun();
+    await screen.findByRole("heading", { name: "Fit" });
+    expect(screen.queryByRole("heading", { name: "Getting it onto the instrument" })).toBeNull();
   });
 
   it("shows the engine's refusal with its reason and fix, and no numbers", async () => {

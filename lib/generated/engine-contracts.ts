@@ -742,6 +742,7 @@ export interface _CQAConstraintIn {
 export interface _Candidate {
   duration_h: number;
   feed: _Feed;
+  instrument?: "beckman_coulter_biolector_xt" | "sartorius_ambr_15_cell_culture" | "getinge_micro_matrix" | "pioreactor_pioreactor_20ml" | "sartorius_ambr_250_high_throughput" | "eppendorf_dasbox_mini_bioreactor_system" | null;
   label: string;
   p0_g_l: number;
   s0_g_l: number;
@@ -857,6 +858,7 @@ export interface _ReviseBody {
 export interface _Run {
   biomass_g_l: number[];
   feed: _Feed;
+  instrument?: "beckman_coulter_biolector_xt" | "sartorius_ambr_15_cell_culture" | "getinge_micro_matrix" | "pioreactor_pioreactor_20ml" | "sartorius_ambr_250_high_throughput" | "eppendorf_dasbox_mini_bioreactor_system" | null;
   kind: "measured" | "synthetic_reference";
   label: string;
   product_g_l: number[];

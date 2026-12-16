@@ -44,6 +44,26 @@ export const VESSEL_LABEL: Record<VesselKey, string> = {
   production_bioreactor: "production bioreactor",
 };
 /** Earliest stage first, as the engine orders them (checked against its real response in the tests). */
+/** The engine's instrument keys (kalos/twins/instruments.py), from its published request schema. */
+export type InstrumentKey = NonNullable<EngineTwinRun["instrument"]>;
+
+/**
+ * Maker and model, as the engine labels them, for the menu shown before any response. Reference metadata the
+ * engine copied from a public catalogue; a key the engine adds or drops fails the type check here.
+ */
+export const INSTRUMENT_LABEL: Record<InstrumentKey, string> = {
+  beckman_coulter_biolector_xt: "Beckman Coulter (m2p-labs) BioLector XT",
+  sartorius_ambr_15_cell_culture: "Sartorius ambr 15 cell culture",
+  getinge_micro_matrix: "Getinge (Applikon) micro-Matrix",
+  pioreactor_pioreactor_20ml: "Pioreactor 20ml",
+  sartorius_ambr_250_high_throughput: "Sartorius ambr 250 high throughput",
+  eppendorf_dasbox_mini_bioreactor_system: "Eppendorf DASbox Mini Bioreactor System",
+};
+export const INSTRUMENT_ORDER = Object.keys(INSTRUMENT_LABEL) as InstrumentKey[];
+
+/** An instrument for a table cell or a menu. Null is "Not named": Kalos never picks an instrument for you. */
+export const instrumentName = (key: string | null | undefined): string => (key && key in INSTRUMENT_LABEL ? INSTRUMENT_LABEL[key as InstrumentKey] : "Not named");
+
 export const VESSEL_ORDER: readonly VesselKey[] = ["well_plate_6", "microbioreactor", "shake_flask", "bench_bioreactor", "pilot_bioreactor", "production_bioreactor"];
 
 const cap = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : text);
@@ -91,6 +111,8 @@ export type TwinCandidate = {
   feed: TwinFeed;
   /** Left out when not stated. */
   vessel?: VesselKey;
+  /** Left out when not named. */
+  instrument?: InstrumentKey;
 };
 
 export type TwinRequest = {
@@ -203,6 +225,8 @@ export type CandidateDraft = {
   duration: string;
   /** "" is not stated. */
   vessel: VesselKey | "";
+  /** "" is not named. Reference information only: it changes no prediction. */
+  instrument: InstrumentKey | "";
   profile: "none" | "constant" | "exponential";
   rate: string;
   start: string;
@@ -239,6 +263,7 @@ export function candidateFromDraft(d: CandidateDraft, position: number): TwinCan
     duration_h: draftNumber(d.duration, "the run length", label, { above: 0 }),
     feed,
     ...(d.vessel ? { vessel: d.vessel } : {}),
+    ...(d.instrument ? { instrument: d.instrument } : {}),
   };
 }
 
@@ -303,6 +328,8 @@ export type TwinPrediction = {
   volume_l?: (number | null)[] | null;
   /** The vessel stated for this proposed run; absent from an engine without vessels. */
   vessel?: VesselKey | null;
+  /** The instrument named for this proposed run; absent from an engine without instruments. */
+  instrument?: InstrumentKey | null;
   extrapolation: string[];
   method: string;
   caveat: string;
@@ -391,12 +418,42 @@ export type ScaleUpCheck = {
   note: string;
 };
 
+/** One instrument named in the request: the engine's copy of a public catalogue entry. Kalos has not checked it. */
+export type TwinInstrument = {
+  key: InstrumentKey;
+  label: string;
+  device_type: string;
+  vessel: VesselKey;
+  vessel_label: string;
+  software_access: string;
+  software_access_label: string;
+  hardware_evidence: string;
+  hardware_evidence_label: string;
+  /** True when the catalogue lists a route another program could call. Kalos uses none of them. */
+  route_listed: boolean;
+  handoff_note: string;
+  source_url: string;
+  runs: string[];
+  proposed: string[];
+  vessel_notes: string[];
+};
+
+export type TwinInstruments = {
+  stated: TwinInstrument[];
+  n_runs_unstated: number;
+  proposed_unstated: string[];
+  catalogue: { name: string; url: string; repository: string; commit: string; generated: string; license: string };
+  note: string;
+};
+
 export type TwinReport = {
   twin: TwinStatus;
   model: { name: string; note: string; s_feed_g_l: number; level: number; seed: number; n_samples: number; observation_names: Channel[] };
   runs: { label: string; kind: string; n_points: number; duration_h: number; v0_l: number; peak_feed_l_h: number; vessel?: VesselKey | null }[];
   /** Absent from an engine that predates vessels; the page then shows no progression. */
   progression?: TwinProgression;
+  /** Absent from an engine that predates instruments; the page then shows no instrument block. */
+  instruments?: TwinInstruments;
   data_kinds: string[];
   fitted: { label: string; t: number[] | null; fit: (number | null)[][] | null }[];
   predictions: TwinPrediction[];

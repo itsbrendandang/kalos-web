@@ -26,6 +26,10 @@ import {
   runsFromSheet,
   VESSEL_ORDER,
   vesselName,
+  INSTRUMENT_LABEL,
+  INSTRUMENT_ORDER,
+  instrumentName,
+  type InstrumentKey,
   type CandidateDraft,
   type RunKind,
   type SheetRun,
@@ -53,6 +57,7 @@ function newDraft(from: SheetRun | undefined, n: number): CandidateDraft {
     v0: s(from?.v0_l),
     duration: s(from ? from.t_h[from.t_h.length - 1] - from.t_h[0] : undefined),
     vessel: from?.vessel ?? "",
+    instrument: "",
     profile: "constant",
     rate: "",
     start: "",
@@ -333,7 +338,8 @@ export function TwinTool() {
               <h3 className="text-heading text-fg">Proposed runs</h3>
               <p className="mt-0.5 max-w-[68ch] text-body text-fg-muted">
                 The runs you are thinking of making next. New rows start from the first past run&apos;s starting values and vessel; change
-                them to what you plan. The vessel does not change the prediction: the model has no vessel term, so a vessel with no past run is
+                them to what you plan. Naming an instrument is optional and only adds what a public catalogue says about driving it from software.
+                The vessel does not change the prediction: the model has no vessel term, so a vessel with no past run is
                 reported as outside what was fitted.
               </p>
             </div>
@@ -430,7 +436,7 @@ function DraftRow({ draft, n, onChange, onRemove }: { draft: CandidateDraft; n: 
           <NumberInput value={draft.duration} onChange={(v) => onChange({ duration: v })} />
         </Field>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <Field label="Vessel">
           <Select value={draft.vessel === "" ? NOT_STATED : draft.vessel} onValueChange={(v) => onChange({ vessel: VESSEL_ORDER.includes(v as VesselKey) ? (v as VesselKey) : "" })}>
             <SelectTrigger className="w-full" aria-label={`Vessel for ${name}`}>
@@ -441,6 +447,24 @@ function DraftRow({ draft, n, onChange, onRemove }: { draft: CandidateDraft; n: 
               {VESSEL_ORDER.map((k) => (
                 <SelectItem key={k} value={k}>
                   {vesselName(k)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field label="Instrument">
+          <Select
+            value={draft.instrument === "" ? NOT_STATED : draft.instrument}
+            onValueChange={(v) => onChange({ instrument: (v as string) in INSTRUMENT_LABEL ? (v as InstrumentKey) : "" })}
+          >
+            <SelectTrigger className="w-full" aria-label={`Instrument for ${name}`}>
+              <SelectValue>{(v: unknown) => instrumentName(v === NOT_STATED ? null : (v as string))}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NOT_STATED}>Not named</SelectItem>
+              {INSTRUMENT_ORDER.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {INSTRUMENT_LABEL[k]}
                 </SelectItem>
               ))}
             </SelectContent>

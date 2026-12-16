@@ -3,6 +3,9 @@ import { parseDelimited } from "@/lib/sheet-columns";
 import {
   TWIN_LIMITS,
   TwinFormError,
+  INSTRUMENT_LABEL,
+  INSTRUMENT_ORDER,
+  instrumentName,
   VESSEL_LABEL,
   VESSEL_ORDER,
   vesselFromCell,
@@ -18,6 +21,7 @@ import {
   type CandidateDraft,
 } from "@/lib/twin";
 import { EXAMPLE_SHEET_CSV } from "@/lib/twin-example";
+import instrumentsJson from "./fixtures/twin-instruments.json";
 import reportJson from "./fixtures/twin-report.json";
 
 const csv = EXAMPLE_SHEET_CSV;
@@ -26,7 +30,7 @@ const table = () => {
   return { header: all[0], rows: all.slice(1).map((r) => [...r]) };
 };
 const draft = (over: Partial<CandidateDraft> = {}): CandidateDraft => ({
-  id: "d1", label: "Next", x0: "0.3", s0: "18", p0: "0", v0: "2", duration: "30", vessel: "", profile: "constant", rate: "0.018", start: "9", growth: "", ...over,
+  id: "d1", label: "Next", x0: "0.3", s0: "18", p0: "0", v0: "2", duration: "30", vessel: "", instrument: "", profile: "constant", rate: "0.018", start: "9", growth: "", ...over,
 });
 
 describe("runsFromSheet", () => {
@@ -116,6 +120,21 @@ describe("vessels", () => {
     expect(req.runs.every((r) => r.vessel === "bench_bioreactor")).toBe(true);
     expect(req.candidates[0].vessel).toBe("pilot_bioreactor");
     expect(req.scale_up_check).toBe(false);
+  });
+});
+
+describe("instruments", () => {
+  it("labels an instrument as the engine does and never names one itself", () => {
+    for (const i of instrumentsJson.instruments.stated) expect(INSTRUMENT_LABEL[i.key as keyof typeof INSTRUMENT_LABEL]).toBe(i.label);
+    expect(INSTRUMENT_ORDER).toHaveLength(6);
+    expect(instrumentName(null)).toBe("Not named");
+    expect(instrumentName("kettle")).toBe("Not named");
+  });
+
+  it("sends an instrument only when one is named", () => {
+    const build = (candidates: CandidateDraft[]) => buildTwinRequest({ runs: runsFromSheet(table()), kind: "synthetic_reference", sFeedRaw: "400", candidates, validate: false });
+    expect("instrument" in build([draft()]).candidates[0]).toBe(false);
+    expect(build([draft({ instrument: "sartorius_ambr_250_high_throughput" })]).candidates[0].instrument).toBe("sartorius_ambr_250_high_throughput");
   });
 });
 

@@ -238,6 +238,6 @@
   --color-muted-foreground: var(--fg-muted);
   --color-accent-foreground: var(--accent-fg);
   --color-destructive: var(--bad);
-  --color-input: var(--border-strong);
+  --color-input: var(--border-input);
 }
 

@@ -42,3 +42,23 @@ Verdict words with their reasons, the trust floor and interval beside the statis
 - No independent reviewer pass was done. Empty, loading and error states were not captured at every size (an error state appears in the gallery and one was observed live when the proxy rate limit tripped).
 - Not built: context menus, multi-select in tables, column configuration, adjustable precision, undo.
 - `DESIGN.md` sections from "Chart tokens" down were not re-verified against the new system and say so.
+
+## Independent review (second reviewer, screenshots in `after/` and source)
+
+Fixed after the review, not re-rendered in a browser:
+
+- `.tabular-nums` no longer switches the whole element to Geist Mono (`app/design/typography.css`); `.k-num` is the mono switch. Before this, table headers, status lines and sentences that carried `tabular-nums` were set in mono.
+- `--color-input` maps to `--border-input` (3.99:1 on the surface in light mode) instead of `--border-strong` (1.70:1).
+
+Open, in the reviewer's order of importance:
+
+1. Predict: the first chart mark starts about 590 px down at 1440x900 and is not visible at 1024x768. The header, stage strip, step title, in-flight notice and verdict heading sit above it.
+2. Predict: the chart is inside a bordered card with a filled callout nested in it.
+3. Home at 768 px: the campaign name column collapses to about 70 px and wraps one word per line.
+4. The `after/` screenshots were taken from the dev server and show the Next.js dev overlay ("2 Issues" on home). Re-capture from a production build.
+5. Stage strip truncates stage names at 1440 px and below; the runs table clips its right-hand columns with no scroll affordance.
+6. Repetition: rho 0.66 three times in one viewport, "Campaigns" as header and page heading, three search entry points.
+7. The inspector opens by default on a near-empty Guide tab.
+8. The stepper shows a done mark on the current step.
+9. The sidebar uses `bg-bg` where the reference uses the nav surface, and has no resize handle.
+10. Pages other than home and Predict were not rendered or reviewed by anyone.

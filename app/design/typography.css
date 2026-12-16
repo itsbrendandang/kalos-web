@@ -53,9 +53,12 @@ body {
   color: var(--fg);
 }
 
-/* Numbers: every figure in the app already carries tabular-nums (lib/num.ts
- * and the Num primitives), so that one utility is also the mono switch. */
-.tabular-nums,
+/* Numbers. tabular-nums only aligns figures: many elements that carry it also
+ * hold words (table headers, status lines), and those stay in the UI face.
+ * k-num is the explicit mono switch for a bare number, id or code. */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
 .k-num {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;

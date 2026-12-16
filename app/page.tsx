@@ -18,7 +18,6 @@ import type { CampaignMeta, CampaignSummaryRow } from "@/lib/api";
 import { DEMO_MODE } from "@/lib/demo";
 import { formatValue } from "@/lib/num";
 import { sortCampaigns } from "@/lib/home";
-import { ToolFinder } from "@/components/shell/tool-finder";
 
 /**
  * Campaigns home. The engine's campaign list decides what shows: while it
@@ -108,14 +107,10 @@ function CampaignsOverview({ list, stale, autoFocus }: { list: CampaignSummaryRo
   const [renaming, setRenaming] = useState<CampaignMeta | null>(null);
   const sorted = sortCampaigns(list);
   return (
-    <div className="flex flex-col gap-10">
-      <PageHeader
-        title="Campaigns"
-        description="Each campaign improves one target, round by round: harmonize the runs you have, predict the next batch, validate it in your lab."
-      />
-      <ToolFinder />
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Campaigns" />
       <section aria-labelledby="new-title" className="flex flex-col gap-2">
-        <h2 id="new-title" className="text-heading text-fg">
+        <h2 id="new-title" className="sr-only">
           New campaign
         </h2>
         <NewCampaignForm autoFocus={autoFocus} />

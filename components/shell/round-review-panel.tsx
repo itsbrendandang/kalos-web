@@ -148,8 +148,8 @@ export function RoundReviewPanel({ campaignId }: { campaignId: string }) {
   }
 
   return (
-    <section aria-label="Round review" className="rounded-xl border border-border bg-bg">
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+    <section aria-label="Round review">
+      <div className="flex items-center justify-between gap-2 px-3 pt-3">
         <h3 className="text-caption font-medium text-fg-muted">Round review</h3>
         {state.status === "data" ? (
           <button

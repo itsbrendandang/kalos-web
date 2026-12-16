@@ -20,7 +20,6 @@ import { analysisSource } from "@/lib/overview";
 import { goalOf } from "@/lib/report-package";
 import { campaignHref, stageHref } from "@/lib/routes";
 import { BestSoFarChart } from "@/components/campaign/best-so-far-chart";
-import { ToolFinder } from "@/components/shell/tool-finder";
 import { VisualReadingGuide } from "@/components/shell/visual-reading-guide";
 import { OutcomeDistribution } from "@/components/viz/charts/outcome-distribution";
 import { ParityPlot } from "@/components/viz/charts/parity-plot";
@@ -109,7 +108,6 @@ export default function OverviewPage() {
       </section> : null}
       <ScaleTrackLine campaignId={id} />
       <CampaignDataMap />
-      <ToolFinder campaignId={id} />
       <VisualReadingGuide campaignId={id} />
       {outOfSync ? (
         <p className="flex items-start gap-2 text-body text-fg-muted">

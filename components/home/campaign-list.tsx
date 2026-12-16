@@ -29,7 +29,7 @@ export function CampaignList({
   onArchive: (c: CampaignSummaryRow) => void;
 }) {
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+    <ul className="divide-y divide-line border-y border-edge">
       {campaigns.map((c) => (
         <CampaignRow key={c.id} row={c} onRename={() => onRename(c)} onArchive={() => onArchive(c)} />
       ))}
@@ -42,14 +42,14 @@ const RELIABILITY_TONE: Record<string, Tone> = { reliable: "good", "not-yet": "w
 function CampaignRow({ row, onRename, onArchive }: { row: CampaignSummaryRow; onRename: () => void; onArchive: () => void }) {
   const v = summaryRowView(row);
   return (
-    <li className="relative flex flex-col gap-4 p-panel transition-colors hover:bg-subtle md:flex-row md:items-start md:gap-6">
+    <li className="relative flex flex-col gap-4 px-4 py-3 transition-colors hover:bg-subtle md:flex-row md:items-start md:gap-6">
       <div className="min-w-0 flex-1 pr-10 md:pr-0">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <Link href={campaignHref(row.id)} className="min-w-0 text-heading break-words text-fg after:absolute after:inset-0 after:content-['']">
             {row.name}
           </Link>
           {row.is_default ? <Badge variant="outline">Default</Badge> : null}
-          {v.round != null ? <Badge tone="accent">Round {v.round}</Badge> : null}
+          {v.round != null ? <span className="text-caption text-fg-muted">Round <span className="k-num">{v.round}</span></span> : null}
           {!v.hasData ? <Badge variant="outline">No data yet</Badge> : null}
         </div>
         <p className="mt-1 text-caption break-words text-fg-muted">
@@ -91,7 +91,7 @@ function CampaignRow({ row, onRename, onArchive }: { row: CampaignSummaryRow; on
 function RowFacts({ v }: { v: SummaryRowView }) {
   const Icon = v.reliability.kind === "verdict" ? TONE_ICON[RELIABILITY_TONE[v.reliability.state] ?? "neutral"] : null;
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:w-[30rem]">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:w-[30rem] min-[1400px]:w-[52rem] min-[1400px]:grid-cols-4">
       <div className="min-w-0">
         <dt className="text-caption text-fg-muted">Best so far</dt>
         <dd className="text-label">

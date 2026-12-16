@@ -551,6 +551,14 @@ export const ENGINE_ROUTE_SCOPES = [
     "auth": "required"
   },
   {
+    "method": "POST",
+    "path": "/api/twin/bioprocess",
+    "scopes": [
+      "write"
+    ],
+    "auth": "required"
+  },
+  {
     "method": "GET",
     "path": "/healthz",
     "scopes": [],
@@ -635,6 +643,7 @@ export interface EngineApiPaths {
   "/api/scale/readout": "POST";
   "/api/scale/readout.json": "POST";
   "/api/single": "GET";
+  "/api/twin/bioprocess": "POST";
   "/healthz": "GET";
   "/metrics": "GET";
   "/readyz": "GET";
@@ -730,6 +739,16 @@ export interface _CQAConstraintIn {
   threshold?: number | null;
 }
 
+export interface _Candidate {
+  duration_h: number;
+  feed: _Feed;
+  label: string;
+  p0_g_l: number;
+  s0_g_l: number;
+  v0_l: number;
+  x0_g_l: number;
+}
+
 export interface _CmcPackageBody {
   calibrate_uncertainty?: boolean;
   cqa_constraints?: _CQAConstraintIn[] | null;
@@ -780,6 +799,18 @@ export interface _EvidenceIn {
   label?: string | null;
 }
 
+export interface _Feed {
+  f0_l_h?: number | null;
+  growth_per_h?: number | null;
+  max_rate_l_h?: number | null;
+  profile: "none" | "constant" | "exponential" | "sampled";
+  rate_l_h?: number | null;
+  rates_l_h?: number[] | null;
+  start_h?: number | null;
+  stop_h?: number | null;
+  t_h?: number[] | null;
+}
+
 export interface _FillBody {
   values: Record<string, string>;
 }
@@ -820,6 +851,17 @@ export interface _ReviewBody {
 
 export interface _ReviseBody {
   instruction: string;
+}
+
+export interface _Run {
+  biomass_g_l: number[];
+  feed: _Feed;
+  kind: "measured" | "synthetic_reference";
+  label: string;
+  product_g_l: number[];
+  substrate_g_l: number[];
+  t_h: number[];
+  v0_l: number;
 }
 
 export interface _RunResultBody {
@@ -869,6 +911,13 @@ export interface _SuggestBody {
   target?: string | null;
 }
 
+export interface _TwinBody {
+  candidates?: _Candidate[];
+  runs: _Run[];
+  s_feed_g_l: number;
+  validate?: boolean;
+}
+
 export interface EngineSchemas {
   Body_apply_packet_harmonize_api_harmonize_apply_post: Body_apply_packet_harmonize_api_harmonize_apply_post;
   Body_draft_packet_harmonize_api_harmonize_draft_post: Body_draft_packet_harmonize_api_harmonize_draft_post;
@@ -883,6 +932,7 @@ export interface EngineSchemas {
   _AskBody: _AskBody;
   _Bound: _Bound;
   _CQAConstraintIn: _CQAConstraintIn;
+  _Candidate: _Candidate;
   _CmcPackageBody: _CmcPackageBody;
   _Constraint: _Constraint;
   _CqaConstraint: _CqaConstraint;
@@ -890,6 +940,7 @@ export interface EngineSchemas {
   _DecisionBody: _DecisionBody;
   _DraftBody: _DraftBody;
   _EvidenceIn: _EvidenceIn;
+  _Feed: _Feed;
   _FillBody: _FillBody;
   _PatchBody: _PatchBody;
   _Proposal: _Proposal;
@@ -897,6 +948,7 @@ export interface EngineSchemas {
   _ResultBody: _ResultBody;
   _ReviewBody: _ReviewBody;
   _ReviseBody: _ReviseBody;
+  _Run: _Run;
   _RunResultBody: _RunResultBody;
   _SetupBody: _SetupBody;
   _Source: _Source;
@@ -904,4 +956,5 @@ export interface EngineSchemas {
   _StagesBody: _StagesBody;
   _StartBody: _StartBody;
   _SuggestBody: _SuggestBody;
+  _TwinBody: _TwinBody;
 }

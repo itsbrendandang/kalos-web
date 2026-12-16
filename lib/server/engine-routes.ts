@@ -52,7 +52,7 @@ const route = (method: EngineRoute["method"], path: string, scopes: readonly Eng
   });
 
 /**
- * Every engine route the web client (lib/api.ts, lib/scale-readout.ts) calls.
+ * Every engine route the web client (lib/api.ts, lib/scale-readout.ts, lib/twin.ts) calls.
  * The legacy single-campaign routes (/api/latest, /api/run, /api/campaign/*),
  * the demo simulators (/api/single, /api/multi), the HTML scale readout and
  * the synchronous upload/re-analysis routes were removed once nothing called
@@ -63,6 +63,8 @@ export const ENGINE_ROUTES: readonly EngineRoute[] = Object.freeze([
   route("GET", "api/providers", R, "none"),
   // Scale-up readout, JSON variant (stateless; write per the engine manifest).
   route("POST", "api/scale/readout.json", W, "multipart"),
+  // Bioprocess digital twin (stateless; write per the engine manifest).
+  route("POST", "api/twin/bioprocess", W, "json"),
   // Multi-campaign API (kalos-engine docs/CAMPAIGNS_API.md). The list takes ?summary=true.
   route("GET", "api/campaigns", R, "none"),
   route("POST", "api/campaigns", W, "json"),

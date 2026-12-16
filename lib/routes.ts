@@ -48,6 +48,7 @@ export const CAMPAIGN_STAGES = [
 
 export const HOME_ROUTE: RouteItem = { href: "/", label: "Campaigns", description: "Every campaign, and where to start a new one." };
 export const SCALE_UP_ROUTE: RouteItem = { href: "/scale-up", label: "Scale-up", description: "Predict-or-refuse readout for a larger scale, and each campaign's stage track." };
+export const TWIN_ROUTE: RouteItem = { href: "/twin", label: "Digital twin", description: "Fit a fed-batch model to past runs and predict a run before it is made." };
 export const SETTINGS_ROUTE: RouteItem = { href: "/settings", label: "Settings", description: "Appearance, engine connection and optional integrations." };
 
 /** `/campaigns/<id>` or one of its sub-pages. */
@@ -88,10 +89,11 @@ export function parseCampaignPath(pathname: string): { id: string; page: Campaig
 }
 
 /** Which top-level section a pathname belongs to (sidebar highlight). */
-export type SectionKey = "campaigns" | "scale-up" | "settings";
+export type SectionKey = "campaigns" | "scale-up" | "twin" | "settings";
 
 export function sectionFor(pathname: string): SectionKey {
   if (pathname.startsWith("/scale-up")) return "scale-up";
+  if (pathname === "/twin" || pathname.startsWith("/twin/")) return "twin";
   if (pathname.startsWith("/settings")) return "settings";
   return "campaigns";
 }

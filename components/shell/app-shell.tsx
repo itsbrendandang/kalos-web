@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ChevronsUpDown, FileText, FlaskConical, FolderOpen, LayoutDashboard, Loader2, Menu, Milestone, PanelLeft, PanelRight, Plus, Search, Settings, X, type LucideIcon } from "lucide-react";
+import { Activity, ChevronsUpDown, FileText, FlaskConical, FolderOpen, LayoutDashboard, Loader2, Menu, Milestone, PanelLeft, PanelRight, Plus, Search, Settings, X, type LucideIcon } from "lucide-react";
 import { StepBadge } from "@/components/kit/cycle-stepper";
 import { WorkspaceMenu } from "@/components/shell/workspace-menu";
 import { CommandPalette } from "@/components/shell/command-palette";
@@ -27,7 +27,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { CampaignsProvider, EngineDataProvider, isNotFound, useCampaigns, useOptionalCampaignData } from "@/hooks/use-engine";
 import { isJobActive } from "@/lib/api";
 import { campaignStage, cycleSteps } from "@/lib/campaign-stage";
-import { HOME_ROUTE, SCALE_UP_ROUTE, SETTINGS_ROUTE, campaignHref, parseCampaignPath, sectionFor, type CampaignPage, type RouteItem, type SectionKey } from "@/lib/routes";
+import { HOME_ROUTE, SCALE_UP_ROUTE, SETTINGS_ROUTE, TWIN_ROUTE, campaignHref, parseCampaignPath, sectionFor, type CampaignPage, type RouteItem, type SectionKey } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 const MAIN_ID = "main";
@@ -38,6 +38,7 @@ const SIDEBAR_INLINE = "(min-width: 1024px)";
 const SECTIONS = [
   { key: "campaigns", route: HOME_ROUTE, icon: FlaskConical },
   { key: "scale-up", route: SCALE_UP_ROUTE, icon: Milestone },
+  { key: "twin", route: TWIN_ROUTE, icon: Activity },
 ] as const satisfies readonly { key: SectionKey; route: RouteItem; icon: LucideIcon }[];
 
 /**
@@ -225,7 +226,7 @@ function Frame({ pathname, assistant, campaignId, children }: { pathname: string
   );
 }
 
-const SECTION_LABEL: Record<SectionKey, string> = { campaigns: HOME_ROUTE.label, "scale-up": SCALE_UP_ROUTE.label, settings: SETTINGS_ROUTE.label };
+const SECTION_LABEL: Record<SectionKey, string> = { campaigns: HOME_ROUTE.label, "scale-up": SCALE_UP_ROUTE.label, twin: TWIN_ROUTE.label, settings: SETTINGS_ROUTE.label };
 
 /**
  * The inspector: Selection (what is picked in a chart or table; the page fills it through ShellSlot) and Guide

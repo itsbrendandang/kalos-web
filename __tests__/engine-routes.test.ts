@@ -17,6 +17,7 @@ describe("engine route table (lib/server/engine-routes.ts)", () => {
     ["GET", "api/providers", ["campaigns:read"]],
     ["HEAD", "api/providers", ["campaigns:read"]],
     ["POST", "api/scale/readout.json", ["campaigns:write"]],
+    ["POST", "api/twin/bioprocess", ["campaigns:write"]],
     ["GET", "api/campaigns", ["campaigns:read"]],
     ["POST", "api/campaigns", ["campaigns:write"]],
     ["GET", `api/campaigns/${CMP}`, ["campaigns:read"]],

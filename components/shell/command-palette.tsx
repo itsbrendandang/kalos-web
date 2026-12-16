@@ -6,7 +6,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Search } from "lucide-react";
 import { useCampaigns } from "@/hooks/use-engine";
 import { setThemePreference } from "@/hooks/use-theme";
-import { CAMPAIGN_PAGE_LABEL, HOME_ROUTE, SCALE_UP_ROUTE, SETTINGS_ROUTE, campaignHref, type CampaignPage } from "@/lib/routes";
+import { CAMPAIGN_PAGE_LABEL, HOME_ROUTE, SCALE_UP_ROUTE, SETTINGS_ROUTE, TWIN_ROUTE, campaignHref, type CampaignPage } from "@/lib/routes";
 
 type Command = { id: string; label: string; hint: string; run: () => void };
 
@@ -43,6 +43,7 @@ export function CommandPalette({ open, onOpenChange, campaignId }: { open: boole
       { id: "home", label: HOME_ROUTE.label, hint: "Go to", run: go(HOME_ROUTE.href) },
       { id: "new", label: "New campaign", hint: "Go to", run: go("/?new=1") },
       { id: "scale", label: SCALE_UP_ROUTE.label, hint: "Go to", run: go(SCALE_UP_ROUTE.href) },
+      { id: "twin", label: TWIN_ROUTE.label, hint: "Go to", run: go(TWIN_ROUTE.href) },
       { id: "settings", label: SETTINGS_ROUTE.label, hint: "Go to", run: go(SETTINGS_ROUTE.href) },
       { id: "security", label: "Security", hint: "Settings", run: go("/settings/security") },
       { id: "members", label: "Members", hint: "Settings", run: go("/settings/organization") },

@@ -1,0 +1,106 @@
+/*
+ * Layout: the workspace shell regions, spacing, radius and elevation.
+ * Breakpoints: under 768px one column (rail becomes a top bar, sidebar a
+ * sheet); under 1024px the sidebar and inspector are drawers over the
+ * workspace; from 1024px they sit beside it.
+ */
+@theme {
+  /* Semantic spacing: the padding and gaps that recur on panels and stacks, so
+   * Card/Callout/Panel/Section stop each hard-coding p-5 / px-4 py-3.5 / gap-4
+   * independently. Tailwind v4 turns these into p-panel / gap-stack / p-inset
+   * utilities. The raw 8px grid stays for one-off spacing; reach for a token
+   * when a surface's padding is part of the design language, not an accident. */
+  --spacing-panel: 1rem;  /* 16px - a bordered surface's padding (was p-5) */
+  --spacing-inset: 1.25rem;   /* 20px - an open Card's padding (was p-6) */
+  --spacing-stack: 1rem;     /* 16px - the gap between stacked blocks (was gap-4) */
+  --spacing-tight: 0.75rem; /* 12px - callout/tile inset (was px-4 py-3.5-ish) */
+
+  /* Radius: rounded-lg (8px) for controls and rounded-xl (12px) for panels
+   * are Tailwind's defaults, so the scale is not overridden. */
+
+  /* Elevation: none, anywhere. Hairline borders and the step from grey canvas to white surface do the
+   * separation. The scale is zeroed rather than banned with `box-shadow: none !important`, which would also kill
+   * ring-* focus rings. */
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
+  --inset-shadow-2xs: none;
+  --inset-shadow-xs: none;
+  --inset-shadow-sm: none;
+  --drop-shadow-xs: none;
+  --drop-shadow-sm: none;
+  --drop-shadow-md: none;
+  --drop-shadow-lg: none;
+  --drop-shadow-xl: none;
+  --drop-shadow-2xl: none;
+}
+
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-small: 4px;
+  --header-h: 48px;
+  --rail-w: 56px;
+  --sidebar-w: 232px;
+  --inspector-w: 340px;
+  --bottom-h: 220px;
+  --z-drawer: 30;
+  --z-overlay: 50;
+}
+
+/* Region header: every region starts with the same 48px row. */
+.k-region-head {
+  display: flex;
+  height: var(--header-h);
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--edge);
+  padding-inline: var(--space-3);
+}
+
+/* A workspace section: a heading row over a hairline, not a card. */
+.k-section {
+  border-top: 1px solid var(--line);
+  padding-block: var(--space-4);
+}
+.k-section:first-child {
+  border-top: 0;
+}
+
+/* Drag handles between regions. */
+.k-resize {
+  position: relative;
+  flex-shrink: 0;
+  background: var(--edge);
+  touch-action: none;
+}
+.k-resize[data-axis="x"] {
+  width: 1px;
+  cursor: col-resize;
+}
+.k-resize[data-axis="y"] {
+  height: 1px;
+  cursor: row-resize;
+}
+.k-resize::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+}
+.k-resize:hover,
+.k-resize:focus-visible,
+.k-resize[data-dragging="true"] {
+  background: var(--edge-strong);
+}

@@ -1,0 +1,34 @@
+/*
+ * Charts: thin axes, a subtle grid, mono ticks, no frame of their own.
+ * Colors are the --chart-* tokens in app/globals.css; the TS mirror for SVG
+ * code is app/design/chart.ts.
+ */
+.k-chart text {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  fill: var(--fg-muted);
+}
+.k-chart .k-axis {
+  stroke: var(--edge-strong);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.k-chart .k-grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.k-chart [data-linked="true"] {
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+
+/* Response surface cells (components/campaign/plan/response-surface.tsx): one focus ring, as everywhere else. */
+.surface-cell {
+  outline: none;
+  stroke: transparent;
+  stroke-width: 2;
+}
+.surface-cell:focus-visible {
+  stroke: var(--ring);
+}

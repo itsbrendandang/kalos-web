@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Everything that is not a color token lives in app/design/ (see its README). */
+@import "./design/typography.css";
+@import "./design/layout.css";
+@import "./design/controls.css";
+@import "./design/navigation.css";
+@import "./design/tables.css";
+@import "./design/charts.css";
+@import "./design/inspector.css";
+@import "./design/motion.css";
 
 /* Dark mode is a `dark` class on <html> (set before first paint by the inline
  * script in app/layout.tsx, changed by lib/theme.ts), not the OS media query,
@@ -8,75 +17,88 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Kalos design tokens. The single source of truth for color, type, radius and
- * elevation; DESIGN.md explains the roles. Every text and UI pair is checked
- * for WCAG contrast in both themes by __tests__/contrast.test.ts, which parses
- * this file, so keep values as oklch() literals or var() references and keep
- * braces out of comments inside the token blocks.
+ * Kalos design tokens. The single source of truth for color; app/design/ holds
+ * type, layout, controls, tables, charts, inspector, navigation and motion.
+ * The palette is agent-test's warm set (MIT, team GLHF contributors; see
+ * app/design/README.md), written as oklch() so __tests__/contrast.test.ts can
+ * parse this file. Keep values as oklch() literals or var() references and
+ * keep braces out of comments inside the token blocks.
  */
 :root {
   color-scheme: light;
 
-  /* Neutrals: a cool grey canvas, white surfaces, soft ink text. */
-  --bg: oklch(0.979 0 0);
-  --surface: oklch(1 0 0);
-  --subtle: oklch(0.956 0.003 286);
-  /* The selected sidebar row. */
-  --selected: oklch(0.935 0.004 286);
-  --border: oklch(0.935 0.004 286);
-  --border-strong: oklch(0.884 0.008 286);
-  /* Control boundaries (input, select, checkbox): 3:1 on every surface (WCAG 1.4.11). */
-  --border-input: oklch(0.6 0.008 286);
-  --fg: oklch(0.298 0.002 68);
-  --fg-muted: oklch(0.499 0.013 286);
+  /* Neutrals: warm paper canvas, near-white surfaces, charcoal ink. */
+  --bg: oklch(0.9758 0.0054 95.1);
+  --nav: oklch(0.9512 0.008 98.88);
+  --surface: oklch(0.9913 0.0029 84.56);
+  --subtle: var(--nav);
+  --hover: oklch(0.9273 0.0109 95.17);
+  /* The selected row in a list or table. */
+  --selected: var(--hover);
+  /* Panel edges, and the lighter hairline between rows inside a panel. */
+  --edge: oklch(0.8938 0.011 95.18);
+  --line: oklch(0.9276 0.0096 93.57);
+  --edge-strong: oklch(0.6291 0.0089 98.96);
+  --border: var(--edge);
+  --border-strong: oklch(0.82 0.011 95);
+  /* Control boundaries (input, select, checkbox): 3:1 on every surface (WCAG 1.4.11).
+   * Darker than agent-test's edge-strong, which is 2.8:1 on the hover fill. */
+  --border-input: oklch(0.58 0.009 99);
+  --fg: oklch(0.2592 0.0055 106.78);
+  --fg-muted: oklch(0.5058 0.0094 99.02);
 
-  /* Ink: the dark fill of the active section pill. Navigation only, never
-   * status and never data. */
-  --ink: oklch(0.298 0.002 68);
-  --ink-fg: oklch(1 0 0);
+  /* Ink: the charcoal fill of primary actions and the active nav item. */
+  --ink: var(--fg);
+  --ink-fg: var(--surface);
 
-  /* Accent: the primary action, links, focus, the model's proposal. */
-  --accent: oklch(0.48 0.16 285);
-  --accent-hover: oklch(0.43 0.16 285);
-  --accent-soft: oklch(0.95 0.024 285);
-  --accent-fg: oklch(1 0 0);
-  --ring: var(--accent);
-  /* Citron is explanatory decoration only, never a scientific status/series. */
-  --brand: oklch(0.91 0.13 110);
+  /* The primary action is ink; there is no second brand color. The accent
+   * names stay so existing components resolve. */
+  --accent: var(--ink);
+  --accent-hover: oklch(0.36 0.006 100);
+  --accent-soft: var(--brand);
+  --accent-fg: var(--ink-fg);
+  --focus: var(--ink);
+  --ring: var(--focus);
+  /* Muted yellow-green: a background highlight behind charcoal text only. */
+  --brand: oklch(0.916 0.1213 110.6);
 
   /* Status: state only, never a chart series, always paired with a word or icon. */
-  --good: oklch(0.5 0.12 150);
-  --good-soft: oklch(0.95 0.04 150);
-  --warn: oklch(0.52 0.11 70);
-  --warn-soft: oklch(0.96 0.04 85);
-  --bad: oklch(0.52 0.17 25);
-  --bad-soft: oklch(0.955 0.02 25);
+  --good: oklch(0.429 0.0993 155.57);
+  --good-soft: oklch(0.929 0.0477 160.46);
+  --warn: oklch(0.4408 0.1022 61.22);
+  --warn-soft: oklch(0.9294 0.0584 75.36);
+  --bad: oklch(0.4443 0.1692 27.7);
+  /* Lighter than agent-test's #ffd5d5 so muted text on it clears 4.5:1. */
+  --bad-soft: oklch(0.925 0.038 18);
+  --info: oklch(0.4276 0.1197 256.82);
+  --info-soft: oklch(0.9297 0.0282 256.49);
+  --neutral: oklch(0.4341 0.0117 72.51);
+  --neutral-soft: oklch(0.9248 0.0125 91.52);
 
-  /* Data viz. chart-1..6 are categorical, Okabe-Ito order (blue, orange,
-   * bluish green, vermillion, sky blue, reddish purple), darkened until every
-   * mark clears 3:1 on the plot surface. chart-seq-1..5 is the ordered
-   * magnitude ramp on the accent hue: seq-5, the highest value, is always the
-   * most visible step against the page. */
+  /* Data viz. chart-1..6 are categorical, Okabe-Ito order, each mark 3:1 on
+   * the plot surface. chart-seq-1..5 is the ordered magnitude ramp, a warm
+   * olive from paper to ink: seq-5, the highest value, is the most visible. */
   --chart-1: oklch(0.53 0.13 245);
-  --chart-2: oklch(0.64 0.14 65);
-  --chart-3: oklch(0.6 0.12 165);
+  --chart-2: oklch(0.62 0.14 65);
+  --chart-3: oklch(0.58 0.12 165);
   --chart-4: oklch(0.6 0.17 42);
   --chart-5: oklch(0.6 0.11 235);
   --chart-6: oklch(0.58 0.14 345);
-  --chart-seq-1: oklch(0.93 0.03 285);
-  --chart-seq-2: oklch(0.82 0.07 285);
-  --chart-seq-3: oklch(0.68 0.12 285);
-  --chart-seq-4: oklch(0.53 0.15 285);
-  --chart-seq-5: oklch(0.38 0.14 285);
-  --chart-band: oklch(0.48 0.16 285 / 0.14);
-  /* Model uncertainty (sigma maps): a neutral grey ramp, so it never reads as the violet model mean. */
-  --chart-unc-1: oklch(0.96 0 0);
-  --chart-unc-2: oklch(0.88 0 0);
-  --chart-unc-3: oklch(0.76 0 0);
-  --chart-unc-4: oklch(0.62 0 0);
-  --chart-unc-5: oklch(0.48 0 0);
+  --chart-seq-1: oklch(0.93 0.045 108);
+  --chart-seq-2: oklch(0.82 0.085 108);
+  --chart-seq-3: oklch(0.69 0.1 108);
+  --chart-seq-4: oklch(0.53 0.085 108);
+  --chart-seq-5: oklch(0.35 0.055 108);
+  /* Uncertainty band: translucent ink, never a hue. */
+  --chart-band: oklch(0.2592 0.0055 106.78 / 0.1);
+  /* Model uncertainty (sigma maps): a neutral grey ramp, so it never reads as the olive model mean. */
+  --chart-unc-1: oklch(0.95 0.004 95);
+  --chart-unc-2: oklch(0.87 0.005 95);
+  --chart-unc-3: oklch(0.75 0.006 95);
+  --chart-unc-4: oklch(0.61 0.007 95);
+  --chart-unc-5: oklch(0.47 0.008 95);
   /* Refusals and zones: a neutral hatch (a refusal is an honest result, not an error). */
-  --chart-refused: oklch(0.84 0.008 286);
+  --chart-refused: oklch(0.8 0.011 95);
   --chart-zone-warn: var(--warn-soft);
   --chart-zone-licensed: var(--subtle);
   --chart-stage-a: var(--bg);
@@ -85,59 +107,60 @@
   --chart-div-neg: var(--chart-1);
   --chart-div-pos: var(--chart-4);
   --chart-reference: var(--fg-muted);
-  --chart-predicted: var(--accent);
+  /* Predicted is blue and hollow or dashed; measured is solid ink. Never the same mark. */
+  --chart-predicted: var(--info);
   --chart-measured: var(--fg);
-  --chart-grid: var(--border);
+  --chart-grid: var(--line);
 }
 
 .dark {
   color-scheme: dark;
-  --brand: oklch(0.36 0.045 110);
+  --brand: oklch(0.3948 0.0567 115.37);
 
-  --bg: oklch(0.17 0.006 270);
-  --surface: oklch(0.2 0.006 270);
-  --subtle: oklch(0.235 0.007 270);
-  --selected: oklch(0.27 0.008 270);
-  --border: oklch(0.3 0.008 270);
-  --border-strong: oklch(0.38 0.01 270);
-  --border-input: oklch(0.56 0.01 270);
-  --fg: oklch(0.95 0.005 90);
-  --fg-muted: oklch(0.72 0.01 270);
+  --bg: oklch(0.2393 0.0058 91.6);
+  --nav: oklch(0.2637 0.0092 97.69);
+  --surface: oklch(0.2843 0.009 97.66);
+  --hover: oklch(0.3387 0.0153 101.96);
+  --edge: oklch(0.438 0.0179 94.43);
+  --line: oklch(0.3788 0.017 93.22);
+  --edge-strong: oklch(0.6537 0.0255 90.83);
+  --border-strong: oklch(0.52 0.02 93);
+  --border-input: oklch(0.6537 0.0255 90.83);
+  --fg: oklch(0.9517 0.0137 92.98);
+  --fg-muted: oklch(0.798 0.0185 92.72);
 
-  /* A light ink pill on a dark page, so its label is dark. */
-  --ink: oklch(0.95 0.005 90);
-  --ink-fg: oklch(0.17 0.006 270);
+  --ink-fg: var(--bg);
+  --accent-hover: oklch(0.87 0.014 93);
+  --focus: oklch(0.916 0.1213 110.6);
 
-  /* A light accent fill on a dark page, so the label on it is dark ink. */
-  --accent: oklch(0.72 0.13 285);
-  --accent-hover: oklch(0.78 0.11 285);
-  --accent-soft: oklch(0.29 0.06 285);
-  --accent-fg: oklch(0.17 0.02 285);
+  --good: oklch(0.8452 0.0925 157.74);
+  --good-soft: oklch(0.3314 0.0466 156.94);
+  --warn: oklch(0.8669 0.0905 77.03);
+  --warn-soft: oklch(0.343 0.0453 73.3);
+  --bad: oklch(0.8208 0.1006 19.45);
+  --bad-soft: oklch(0.3267 0.0448 19.77);
+  --info: oklch(0.8396 0.0798 259.62);
+  --info-soft: oklch(0.3443 0.0484 255.86);
+  --neutral: oklch(0.8431 0.0202 87.53);
+  --neutral-soft: oklch(0.345 0.0141 89.87);
 
-  --good: oklch(0.76 0.13 150);
-  --good-soft: oklch(0.28 0.05 150);
-  --warn: oklch(0.8 0.12 75);
-  --warn-soft: oklch(0.29 0.045 75);
-  --bad: oklch(0.72 0.15 25);
-  --bad-soft: oklch(0.29 0.06 25);
-
-  --chart-1: oklch(0.68 0.13 245);
+  --chart-1: oklch(0.7 0.13 245);
   --chart-2: oklch(0.78 0.14 75);
-  --chart-3: oklch(0.72 0.12 165);
-  --chart-4: oklch(0.7 0.15 42);
+  --chart-3: oklch(0.74 0.12 165);
+  --chart-4: oklch(0.72 0.15 42);
   --chart-5: oklch(0.8 0.1 235);
-  --chart-6: oklch(0.75 0.12 345);
-  --chart-seq-1: oklch(0.3 0.05 285);
-  --chart-seq-2: oklch(0.42 0.09 285);
-  --chart-seq-3: oklch(0.56 0.12 285);
-  --chart-seq-4: oklch(0.7 0.12 285);
-  --chart-seq-5: oklch(0.86 0.07 285);
-  --chart-band: oklch(0.72 0.13 285 / 0.2);
-  --chart-unc-1: oklch(0.3 0 0);
-  --chart-unc-2: oklch(0.42 0 0);
-  --chart-unc-3: oklch(0.55 0 0);
-  --chart-unc-4: oklch(0.68 0 0);
-  --chart-unc-5: oklch(0.8 0 0);
+  --chart-6: oklch(0.76 0.12 345);
+  --chart-seq-1: oklch(0.33 0.03 108);
+  --chart-seq-2: oklch(0.44 0.055 108);
+  --chart-seq-3: oklch(0.58 0.08 108);
+  --chart-seq-4: oklch(0.72 0.1 108);
+  --chart-seq-5: oklch(0.88 0.11 108);
+  --chart-band: oklch(0.9517 0.0137 92.98 / 0.14);
+  --chart-unc-1: oklch(0.32 0.004 95);
+  --chart-unc-2: oklch(0.43 0.005 95);
+  --chart-unc-3: oklch(0.56 0.006 95);
+  --chart-unc-4: oklch(0.69 0.007 95);
+  --chart-unc-5: oklch(0.81 0.008 95);
   --chart-refused: var(--border-strong);
 }
 
@@ -151,6 +174,17 @@
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-border-input: var(--border-input);
+  --color-nav: var(--nav);
+  --color-hover: var(--hover);
+  --color-edge: var(--edge);
+  --color-line: var(--line);
+  --color-edge-strong: var(--edge-strong);
+  --color-brand: var(--brand);
+  --color-focus: var(--focus);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-accent: var(--accent);
@@ -189,6 +223,7 @@
 
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-bricolage), var(--font-geist), ui-sans-serif, sans-serif;
 
   /* shadcn/ui slot names, mapped onto Kalos tokens for registry components. */
   --color-background: var(--bg);
@@ -206,102 +241,3 @@
   --color-input: var(--border-strong);
 }
 
-/* Type scale: role tokens, one per job. `text-metric` numbers also take
- * `tabular-nums` (Metric and KpiCard apply it). Geist Mono via `font-mono
- * text-code` is for code-like values only (ids, column keys), never numbers. */
-@theme {
-  --text-display: 2rem;
-  --text-display--line-height: 2.375rem;
-  --text-display--font-weight: 600;
-  --text-display--letter-spacing: -0.015em;
-  --text-title: 1.375rem;
-  --text-title--line-height: 1.75rem;
-  --text-title--font-weight: 600;
-  --text-title--letter-spacing: -0.01em;
-  --text-heading: 1rem;
-  --text-heading--line-height: 1.5rem;
-  --text-heading--font-weight: 600;
-  --text-body: 0.875rem;
-  --text-body--line-height: 1.375rem;
-  --text-body--font-weight: 400;
-  --text-label: 0.8125rem;
-  --text-label--line-height: 1.125rem;
-  --text-label--font-weight: 500;
-  --text-caption: 0.75rem;
-  --text-caption--line-height: 1rem;
-  --text-caption--font-weight: 400;
-  --text-metric: 2.25rem;
-  --text-metric--line-height: 2.5rem;
-  --text-metric--font-weight: 600;
-  --text-metric--letter-spacing: -0.02em;
-  --text-code: 0.8125rem;
-  --text-code--line-height: 1.125rem;
-
-  /* Semantic spacing: the padding and gaps that recur on panels and stacks, so
-   * Card/Callout/Panel/Section stop each hard-coding p-5 / px-4 py-3.5 / gap-4
-   * independently. Tailwind v4 turns these into p-panel / gap-stack / p-inset
-   * utilities. The raw 8px grid stays for one-off spacing; reach for a token
-   * when a surface's padding is part of the design language, not an accident. */
-  --spacing-panel: 1.25rem;  /* 20px - a bordered surface's padding (was p-5) */
-  --spacing-inset: 1.5rem;   /* 24px - an open Card's padding (was p-6) */
-  --spacing-stack: 1rem;     /* 16px - the gap between stacked blocks (was gap-4) */
-  --spacing-tight: 0.875rem; /* 14px - callout/tile inset (was px-4 py-3.5-ish) */
-
-  /* Radius: rounded-lg (8px) for controls and rounded-xl (12px) for panels
-   * are Tailwind's defaults, so the scale is not overridden. */
-
-  /* Elevation: none, anywhere. Hairline borders and the step from grey canvas to white surface do the
-   * separation. The scale is zeroed rather than banned with `box-shadow: none !important`, which would also kill
-   * ring-* focus rings. */
-  --shadow-2xs: none;
-  --shadow-xs: none;
-  --shadow-sm: none;
-  --shadow-md: none;
-  --shadow-lg: none;
-  --shadow-xl: none;
-  --shadow-2xl: none;
-  --inset-shadow-2xs: none;
-  --inset-shadow-xs: none;
-  --inset-shadow-sm: none;
-  --drop-shadow-xs: none;
-  --drop-shadow-sm: none;
-  --drop-shadow-md: none;
-  --drop-shadow-lg: none;
-  --drop-shadow-xl: none;
-  --drop-shadow-2xl: none;
-}
-
-body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.875rem;
-  line-height: 1.375rem;
-}
-
-::selection {
-  background: var(--accent-soft);
-  color: var(--fg);
-}
-
-/* One focus ring everywhere, visible in both themes (accent clears 3:1 on
- * every surface; see the contrast test). */
-:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-/* Response surface cells (components/campaign/plan/response-surface.tsx): one focus ring, as everywhere else. */
-.surface-cell {
-  outline: none;
-  stroke: transparent;
-  stroke-width: 2;
-}
-.surface-cell:focus-visible {
-  stroke: var(--ring);
-}
-
-/* The assistant's search field draws its focus on the surrounding box (focus-within); no second ring inside it. */
-[data-composer-input]:focus-visible {
-  outline: none;
-}

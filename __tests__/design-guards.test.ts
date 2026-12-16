@@ -41,7 +41,8 @@ describe("design-language burn-down (count may only decrease)", () => {
     // "Layout" > Radius allows rounded-2xl for a card on the canvas only. The one
     // sanctioned use is CANVAS_CARD in components/ui/card.tsx, which every such
     // card reuses; a second spelling is a new recipe and fails here.
-    { what: "rounded-2xl (CANVAS_CARD only, DESIGN.md Radius)", re: /\brounded-2xl\b/g, ceiling: 1 },
+    // Lowered 1 -> 0 (2026-12, warm redesign): the panel radius is 12px everywhere, CANVAS_CARD included.
+    { what: "rounded-2xl (none: panels are 12px, DESIGN.md Radius)", re: /\brounded-2xl\b/g, ceiling: 0 },
     { what: "shadow-{sm,md,lg,xl} (zeroing lines in globals.css only)", re: /\bshadow-(?:sm|md|lg|xl)\b/g, ceiling: 9 },
     // Compatibility aliases (globals.css "COMPATIBILITY ALIASES"): old token
     // names kept only so not-yet-rebuilt pages still resolve. New code uses the

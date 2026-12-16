@@ -1,0 +1,57 @@
+/*
+ * Inspector: the contextual detail column. Tabs on a hairline, sections
+ * divided by rules, label and value on one baseline.
+ */
+.k-tabs {
+  display: flex;
+  gap: var(--space-4);
+  align-self: stretch;
+}
+.k-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+.k-tab:hover {
+  color: var(--fg);
+}
+.k-tab[aria-selected="true"] {
+  color: var(--fg);
+}
+.k-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ink);
+}
+
+.k-kv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+  padding-block: 6px;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.k-kv:last-child {
+  border-bottom: 0;
+}
+.k-kv > dt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+.k-kv > dd {
+  text-align: right;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}

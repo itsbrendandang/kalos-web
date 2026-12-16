@@ -1,0 +1,90 @@
+/*
+ * Controls and interaction states. Primary = ink fill, secondary = outline,
+ * tertiary = a quiet underlined link. One focus ring everywhere.
+ */
+::selection {
+  background: var(--brand);
+  color: var(--fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The assistant's search field draws its focus on the surrounding box (focus-within); no second ring inside it. */
+[data-composer-input]:focus-visible {
+  outline: none;
+}
+
+/* Tertiary action and in-text link. */
+.k-link {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--edge-strong);
+  text-underline-offset: 3px;
+}
+.k-link:hover {
+  text-decoration-color: var(--fg);
+}
+
+/* A number that copies on click (components/kit/copy-value.tsx). */
+.k-copy {
+  cursor: copy;
+  border-radius: var(--radius-small);
+  padding-inline: 2px;
+  margin-inline: -2px;
+}
+.k-copy:hover {
+  background: var(--hover);
+}
+.k-copy[data-copied="true"] {
+  background: var(--brand);
+  color: var(--fg);
+}
+
+/* Keyboard hint. */
+.k-kbd {
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  padding-inline: 4px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  line-height: 1;
+  color: var(--fg-muted);
+}
+
+/* The one highlight: charcoal text on the muted yellow-green. */
+.k-mark {
+  background: var(--brand);
+  color: var(--fg);
+  border-radius: var(--radius-small);
+  padding: 1px 5px;
+}
+
+/* A status word with its dot: used instead of a pill when the row already has a frame. */
+.k-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--fg-muted);
+}
+.k-status > svg {
+  flex-shrink: 0;
+}
+.k-status[data-tone="good"] > svg { color: var(--good); }
+.k-status[data-tone="warn"] > svg { color: var(--warn); }
+.k-status[data-tone="bad"] > svg { color: var(--bad); }
+.k-status[data-tone="good"] { color: var(--good); }
+.k-status[data-tone="warn"] { color: var(--warn); }
+.k-status[data-tone="bad"] { color: var(--bad); }
+.k-status[data-tone="accent"] { color: var(--fg); }

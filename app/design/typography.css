@@ -1,0 +1,72 @@
+/*
+ * Type. Geist for interface text, Geist Mono for every number, id and
+ * timestamp (tabular), Bricolage Grotesque for the Kalos wordmark and
+ * text-display only. Compact: 12, 13, 15, 20, 28 px. Nothing under 12.
+ */
+@theme {
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.125rem;
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: -0.015em;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.625rem;
+  --text-title--font-weight: 600;
+  --text-title--letter-spacing: -0.01em;
+  --text-heading: 0.9375rem;
+  --text-heading--line-height: 1.375rem;
+  --text-heading--font-weight: 600;
+  --text-body: 0.8125rem;
+  --text-body--line-height: 1.25rem;
+  --text-body--font-weight: 400;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-label--font-weight: 500;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--font-weight: 400;
+  --text-metric: 1.5rem;
+  --text-metric--line-height: 1.875rem;
+  --text-metric--font-weight: 600;
+  --text-metric--letter-spacing: -0.02em;
+  --text-code: 0.75rem;
+  --text-code--line-height: 1rem;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+/* The brand mark and the one display heading a page may have. */
+.k-wordmark,
+.text-display {
+  font-family: var(--font-display);
+}
+.k-wordmark {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+
+/* Numbers: every figure in the app already carries tabular-nums (lib/num.ts
+ * and the Num primitives), so that one utility is also the mono switch. */
+.tabular-nums,
+.k-num {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "zero" 0;
+  letter-spacing: -0.01em;
+}
+
+/* A section label inside a panel: sentence case and muted. */
+.k-eyebrow {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  color: var(--fg-muted);
+}

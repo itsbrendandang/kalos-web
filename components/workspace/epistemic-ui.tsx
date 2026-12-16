@@ -6,14 +6,10 @@ import { cn } from "@/lib/utils";
 
 export type PillTone = "good" | "warn" | "bad" | "neutral" | "accent";
 
-const TONE_CLASS: Record<PillTone, string> = {
-  good: "border-good/30 bg-good-soft text-good",
-  warn: "border-warn/30 bg-warn-soft text-warn",
-  bad: "border-bad/30 bg-bad-soft text-bad",
-  accent: "border-accent/30 bg-accent-soft text-accent",
-  neutral: "border-border bg-subtle text-fg-muted",
-};
-
+/**
+ * A status word with its icon, inline (app/design/controls.css .k-status). It was a tinted pill; a row of five
+ * pills in the campaign header read as decoration, so tone is now carried by the icon and the word.
+ */
 export function StatusPill({
   tone = "neutral",
   children,
@@ -24,13 +20,7 @@ export function StatusPill({
   className?: string;
 }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-medium tabular-nums",
-        TONE_CLASS[tone],
-        className,
-      )}
-    >
+    <span data-tone={tone} className={cn("k-status tabular-nums", className)}>
       {children}
     </span>
   );

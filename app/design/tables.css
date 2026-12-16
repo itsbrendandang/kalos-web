@@ -1,0 +1,53 @@
+/*
+ * Tables: 32px rows, hairline rules, a sticky header on the panel surface,
+ * right-aligned mono numerics. Rows are the unit of selection and of the
+ * hover link with a chart (data-linked).
+ */
+.k-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.k-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--edge);
+  background: var(--surface);
+  padding: 7px 10px;
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+.k-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 10px;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+.k-table .num {
+  text-align: right;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.k-table tbody tr:hover > td,
+.k-table tbody tr[data-linked="true"] > td {
+  background: var(--hover);
+}
+.k-table tbody tr[aria-selected="true"] > td {
+  background: var(--brand);
+  color: var(--fg);
+}
+.k-table tbody tr[data-clickable="true"] {
+  cursor: pointer;
+}
+
+/* Sticky header for the existing Tailwind tables inside a scrolling box. */
+[data-slot="table-container"] thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}

@@ -7,7 +7,7 @@ import { resolveSession } from "@/lib/server/session";
 // Geist (UI and text) and Geist Mono (code-like values only), SIL OFL 1.1,
 // self-hosted from app/fonts/ so the build never fetches a font. The files are
 // the vercel/geist-font v1.7.2 variable webfonts, renamed only - see DESIGN.md
-// "Fonts" for the blob hashes. Numbers use Geist with tabular-nums, not mono.
+// "Fonts" for the blob hashes. Numbers, ids and timestamps use Geist Mono.
 const geist = localFont({
   src: "./fonts/Geist-Variable.woff2",
   variable: "--font-geist",
@@ -18,6 +18,15 @@ const geistMono = localFont({
   src: "./fonts/GeistMono-Variable.woff2",
   variable: "--font-geist-mono",
   weight: "100 900",
+  display: "swap",
+});
+
+// Bricolage Grotesque (variable weight, latin), SIL OFL 1.1, for the Kalos
+// wordmark and text-display only. See app/fonts/BRICOLAGE-LICENSE.txt.
+const bricolage = localFont({
+  src: "./fonts/BricolageGrotesque-Variable.woff2",
+  variable: "--font-bricolage",
+  weight: "200 800",
   display: "swap",
 });
 
@@ -40,7 +49,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html
       lang="en"
-      className={`${geist.variable} ${geistMono.variable} antialiased`}
+      className={`${geist.variable} ${geistMono.variable} ${bricolage.variable} antialiased`}
       suppressHydrationWarning
     >
       <head>

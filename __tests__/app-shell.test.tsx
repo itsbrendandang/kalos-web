@@ -160,7 +160,8 @@ describe("app shell", () => {
     const pills = screen.getByRole("navigation", { name: "Sections" });
     expect(within(pills).getByRole("link", { name: "Scale-up" }).getAttribute("href")).toBe("/scale-up");
     expect(within(pills).getByRole("link", { name: "Campaigns" }).getAttribute("aria-current")).toBe("page");
-    expect(predict.className).toContain("bg-selected");
+    // The current row's fill is the .k-side-row[aria-current] rule in app/design/navigation.css (was the bg-selected utility).
+    expect(predict.className).toContain("k-side-row");
     expect(within(nav).getByText("Round 1")).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("button", { name: /Switch campaign \(current: CHO fed-batch\)/ })).toBeTruthy());
     expect(screen.getByRole("main").textContent).toContain("page");
@@ -180,7 +181,8 @@ describe("app shell", () => {
     const { container, unmount } = render(<AppShell assistant={<p>assistant</p>}>page</AppShell>);
     const slot = container.querySelector('[data-slot="assistant"]');
     expect(slot?.textContent).toBe("assistant");
-    expect(slot?.className).toContain("xl:flex");
+    // The slot sits in the inspector region, which is beside the workspace from 1200px and a drawer below (was xl:flex on the slot).
+    expect(slot?.closest('[aria-label="Inspector"]')?.className).toContain("min-[1200px]:flex");
     unmount();
     const again = render(<AppShell>page</AppShell>);
     expect(again.container.querySelector('[data-slot="assistant"]')).toBeNull();

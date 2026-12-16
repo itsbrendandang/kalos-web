@@ -25,12 +25,11 @@ import { cn } from "@/lib/utils";
  */
 /**
  * The card on the canvas (DESIGN.md "Layout" > Radius / Elevation): a white
- * surface with a hairline border and 16px radius, no shadow, for top-level
- * blocks that sit directly on the grey page. The only place in the app that
- * spells out the 16px radius (design-guards
- * counts them); reuse it, and never nest one inside another.
+ * surface with a hairline border and the 12px panel radius, no shadow, for
+ * the few top-level blocks that still need a frame. Prefer a section heading
+ * over a hairline (.k-section); reuse this, and never nest one inside another.
  */
-export const CANVAS_CARD = "rounded-2xl border border-border bg-surface";
+export const CANVAS_CARD = "rounded-xl border border-border bg-surface";
 
 const CARD_PADDING = {
   inset: "p-inset", // 24px - an open Card

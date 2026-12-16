@@ -73,7 +73,17 @@ const FALLBACK_CONTEXT: WorkspaceSelectionContextValue = {
 
 const WorkspaceSelectionContext = createContext<WorkspaceSelectionContextValue>(FALLBACK_CONTEXT);
 
+/**
+ * The shell mounts one provider around the whole campaign frame, so the inspector column and the bottom runs panel
+ * share the page's selection. A provider nested inside it (the campaign layout's) passes through.
+ */
 export function WorkspaceSelectionProvider({ children }: { children: ReactNode }) {
+  const outer = useContext(WorkspaceSelectionContext);
+  if (outer.inWorkspaceFrame) return <>{children}</>;
+  return <SelectionState>{children}</SelectionState>;
+}
+
+function SelectionState({ children }: { children: ReactNode }) {
   const [selectedRunIds, setSelectedRunIds] = useState<Set<string>>(() => new Set());
   const [selectedProposalIndices, setSelectedProposalIndices] = useState<Set<number>>(() => new Set());
   const [inspectorOpen, setInspectorOpen] = useState(true);

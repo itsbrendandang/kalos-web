@@ -1,0 +1,52 @@
+/*
+ * Navigation: the global rail, the contextual sidebar rows, the command palette.
+ */
+.k-rail-item {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: var(--radius-control);
+  color: var(--fg-muted);
+}
+.k-rail-item:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+/* The current place: charcoal fill, as in agent-test's rail. */
+.k-rail-item[aria-current="page"] {
+  background: var(--ink);
+  color: var(--ink-fg);
+}
+
+.k-side-row {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--radius-control);
+  padding: 4px 8px;
+  color: var(--fg-muted);
+}
+.k-side-row:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.k-side-row[aria-current="page"] {
+  background: var(--brand);
+  color: var(--fg);
+}
+
+.k-palette-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--radius-control);
+  padding: 7px 10px;
+  text-align: left;
+  color: var(--fg);
+}
+.k-palette-item[data-active="true"] {
+  background: var(--hover);
+}

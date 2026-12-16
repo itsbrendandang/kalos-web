@@ -14,6 +14,7 @@ vi.mock("next/link", () => ({
 import TwinPage from "@/app/twin/page";
 import type { TwinReport } from "@/lib/twin";
 import reportJson from "./fixtures/twin-report.json";
+import scaleUpJson from "./fixtures/twin-scale-up.json";
 
 /*
  * The Digital twin page with fetch as the only seam: the example sheet is the
@@ -24,11 +25,16 @@ const report = reportJson as unknown as TwinReport;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 let twinCalls: Record<string, unknown>[] = [];
-let answer: () => Response = () => json({ ...report, validation: null, validation_requested: false });
+const fresh = (r: TwinReport) => ({ ...r, validation: null, validation_requested: false, scale_up_check: null, scale_up_check_requested: false });
+/** The same fit with runs in two vessels: the engine's real progression and scale-up check for its own synthetic runs. */
+const twoVessels = { ...report, runs: scaleUpJson.runs, progression: scaleUpJson.progression } as unknown as TwinReport;
+let answer: () => Response = () => json(fresh(report));
+let scaleAnswer: () => Response = () => json(report);
 
 beforeEach(() => {
   twinCalls = [];
-  answer = () => json({ ...report, validation: null, validation_requested: false });
+  answer = () => json(fresh(report));
+  scaleAnswer = () => json(report);
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -36,7 +42,8 @@ beforeEach(() => {
       if (url.endsWith("/api/twin/bioprocess")) {
         const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
         twinCalls.push(body);
-        return body.validate ? json(report) : answer();
+        if (body.scale_up_check) return scaleAnswer();
+        return body.validate ? json({ ...report, scale_up_check: null, scale_up_check_requested: false }) : answer();
       }
       return json({}, 404);
     }),
@@ -68,7 +75,9 @@ describe("Digital twin page", () => {
     const sent = twinCalls[0] as { runs: { kind: string; t_h: number[] }[]; candidates: unknown[]; validate: boolean; s_feed_g_l: number };
     expect(sent.runs).toHaveLength(5);
     expect(sent.runs.every((r) => r.kind === "synthetic_reference")).toBe(true);
-    expect(sent.candidates).toHaveLength(3);
+    expect(sent.candidates).toHaveLength(4);
+    expect((sent.runs as unknown as { vessel?: string }[]).every((r) => r.vessel === "bench_bioreactor")).toBe(true);
+    expect((sent.candidates as { vessel?: string }[]).map((c) => c.vessel)).toEqual(["bench_bioreactor", "bench_bioreactor", "bench_bioreactor", "pilot_bioreactor"]);
     expect(sent.validate).toBe(false);
     expect(sent.s_feed_g_l).toBe(400);
     expect((await screen.findAllByText("Example data")).length).toBeGreaterThan(0);
@@ -82,7 +91,7 @@ describe("Digital twin page", () => {
     expect(screen.getByText(/Fitted to simulated runs, not lab data/)).toBeTruthy();
     const table = screen.getByRole("columnheader", { name: "Proposed run" }).closest("table")!;
     expect(within(table).getAllByRole("row")).toHaveLength(1 + report.predictions.length);
-    expect(within(table).getByText(/No: the model has not seen conditions like these/)).toBeTruthy();
+    expect(within(table).getAllByText(/No: the model has not seen conditions like these/)).toHaveLength(report.predictions.filter((p) => p.extrapolation.length > 0).length);
     expect(within(table).getByText(top.extrapolation[0])).toBeTruthy();
     expect(within(table).getAllByText("Yes")).toHaveLength(report.predictions.filter((p) => p.extrapolation.length === 0).length);
     expect(document.body.textContent).toMatch(/90% model band/);
@@ -100,6 +109,51 @@ describe("Digital twin page", () => {
     expect(sentence.textContent).toContain(`${v.n_points} time points`);
     const checkTable = screen.getByRole("columnheader", { name: "Held-out run" }).closest("table")!;
     expect(within(checkTable).getAllByRole("row")).toHaveLength(1 + v.per_run.length);
+  });
+
+  it("lists every stage from plate to clinic with the engine's counts, and says the clinical stage is not modelled", async () => {
+    await loadExampleAndRun();
+    const table = (await screen.findByRole("columnheader", { name: "Stage" })).closest("table")!;
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual([
+      "6-well plate",
+      "Shake flask",
+      "Bench bioreactor",
+      "Pilot bioreactor",
+      "Production bioreactor",
+      "Phase 1 clinical trial",
+    ]);
+    const cells = (i: number) => within(rows[i]).getAllByRole("cell").map((c) => (c.textContent ?? "").replace(/[\u00a0\u202f]/g, " "));
+    expect(cells(2).slice(2, 4)).toEqual(["5", "2 L"]);
+    expect(cells(2)[5]).toBe("Fitted");
+    expect(cells(3)[2]).toBe("0");
+    expect(cells(3)[4]).toBe("D: B at 200 L, 2.8 L/h from 9 h");
+    expect(cells(3)[5]).toBe("No fitted run here");
+    expect(cells(0)[5]).toBe("No runs");
+    expect(cells(5)[2]).toBe("n/a");
+    expect(cells(5)[5]).toMatch(/^Not modelled.*says nothing about a clinical outcome/);
+    // One vessel only: the engine's reason and fix, and no button to run a check that cannot be scored.
+    expect(screen.getByText(/every run is in one vessel type \(bench bioreactor\)/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Run the check across vessels" })).toBeNull();
+    // The proposed run in a vessel with no fitted run is flagged by the engine in the ranking table.
+    expect(screen.getByText("vessel pilot bioreactor is not among the fitted runs' vessels (bench bioreactor)")).toBeTruthy();
+  });
+
+  it("runs the check across vessels as its own request and keeps a check already run", async () => {
+    answer = () => json(fresh(twoVessels));
+    scaleAnswer = () => json({ ...fresh(twoVessels), scale_up_check: scaleUpJson.scale_up_check, scale_up_check_requested: true });
+    await loadExampleAndRun();
+    fireEvent.click(await screen.findByRole("button", { name: "Run the check across vessels" }));
+    await waitFor(() => expect(twinCalls).toHaveLength(2));
+    expect(twinCalls[1].scale_up_check).toBe(true);
+    expect(twinCalls[1].validate).toBe(false);
+    const c = scaleUpJson.scale_up_check;
+    const sentence = await screen.findByText(new RegExp(`^${Math.round(c.band_hit_rate * 100)}% of the held-out values`));
+    expect(sentence.textContent).toContain(`${c.n_points} time points, over ${c.n_runs_held_out} bench bioreactor runs`);
+    expect(sentence.textContent).toContain(`The fit used ${c.n_runs_fitted} runs from: shake flask.`);
+    const held = screen.getByRole("columnheader", { name: "Held-out bench bioreactor run" }).closest("table")!;
+    expect(within(held).getAllByRole("row")).toHaveLength(1 + c.per_run.length);
+    expect(document.body.textContent?.replace(/not a calibrated interval/g, "")).not.toMatch(/calibrated/i);
   });
 
   it("shows the engine's refusal with its reason and fix, and no numbers", async () => {

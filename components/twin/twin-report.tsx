@@ -12,18 +12,24 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TwinTrajectoryChart } from "@/components/viz/charts/twin-trajectory";
 import { RefusalBlock } from "@/components/viz/refusal";
-import { formatValue } from "@/lib/num";
+import { formatValue, formatVolume } from "@/lib/num";
 import {
   CHANNELS,
   CHANNEL_LABEL,
   dataKindPhrase,
   identifiabilityPhrase,
+  stageName,
+  vesselName,
   type Channel,
+  type ScaleUpCheck,
   type SheetRun,
   type TwinFinal,
   type TwinPrediction,
+  type TwinProgression,
   type TwinReport,
+  type TwinStage,
   type TwinValidation,
+  type TwinValidationRun,
 } from "@/lib/twin";
 import { CHANNEL_UNIT, bandLabel, twinTrajectory } from "@/lib/viz-data/twin-trajectory";
 
@@ -45,6 +51,8 @@ export function TwinReportView({
   onReset,
   onValidate,
   validating,
+  onScaleUp,
+  scaling,
 }: {
   report: TwinReport;
   runs: SheetRun[];
@@ -54,6 +62,9 @@ export function TwinReportView({
   /** Runs the leave-one-run-out check (a second, slower request). */
   onValidate: () => void;
   validating: number | null;
+  /** Runs the check across vessels (one more fit). */
+  onScaleUp: () => void;
+  scaling: number | null;
 }) {
   const predicted = report.predictions.filter((p) => p.status === "predicted");
   const [selected, setSelected] = useState<string | null>(predicted[0]?.label ?? null);
@@ -180,7 +191,11 @@ export function TwinReportView({
 
       {report.predictions.length > 0 ? <RankTable predictions={report.predictions} level={level} current={current?.label ?? null} onSelect={setSelected} /> : null}
 
-      <ValidationBlock report={report} onValidate={onValidate} validating={validating} />
+      {report.progression ? (
+        <ProgressionBlock progression={report.progression} check={report.scale_up_check ?? null} onScaleUp={onScaleUp} scaling={scaling} busy={validating != null} />
+      ) : null}
+
+      <ValidationBlock report={report} onValidate={onValidate} validating={validating} busy={scaling != null} />
 
       <ShellSlot name="inspector">
         <FitInspector report={report} current={current} level={level} />
@@ -216,8 +231,8 @@ function RankTable({ predictions, level, current, onSelect }: { predictions: Twi
   /** The engine's unrounded values, one row per proposed run. */
   const csv = () =>
     downloadCsv("twin-proposed-runs.csv", [
-      ["proposed_run", "status", "kind", "wet_lab_verified", "final_product_g_L", "band_lower", "band_upper", "band_level", "final_biomass_g_L", "final_volume_L", "outside_fitted_range"],
-      ...predictions.map((p) => [p.label, p.status, p.kind, String(p.wet_lab_verified), p.final.P?.central ?? null, p.final.P?.lower ?? null, p.final.P?.upper ?? null, p.level, p.final.X?.central ?? null, p.final_volume_l, p.extrapolation.join("; ")]),
+      ["proposed_run", "vessel", "status", "kind", "wet_lab_verified", "final_product_g_L", "band_lower", "band_upper", "band_level", "final_biomass_g_L", "final_volume_L", "outside_fitted_range"],
+      ...predictions.map((p) => [p.label, p.vessel ?? "", p.status, p.kind, String(p.wet_lab_verified), p.final.P?.central ?? null, p.final.P?.lower ?? null, p.final.P?.upper ?? null, p.level, p.final.X?.central ?? null, p.final_volume_l, p.extrapolation.join("; ")]),
     ]);
   return (
     <section aria-labelledby="twin-rank-title" className="k-section flex flex-col gap-1">
@@ -231,6 +246,7 @@ function RankTable({ predictions, level, current, onSelect }: { predictions: Twi
           <thead>
             <tr>
               <th scope="col">Proposed run</th>
+              <th scope="col">Vessel</th>
               <th scope="col" className="num">Final product, predicted</th>
               <th scope="col" className="num">{bandLabel(level)}</th>
               <th scope="col" className="num">Final biomass, predicted</th>
@@ -244,6 +260,7 @@ function RankTable({ predictions, level, current, onSelect }: { predictions: Twi
                 return (
                   <tr key={p.label}>
                     <td className="text-fg">{p.label}</td>
+                    <td className={p.vessel ? "text-fg" : "text-fg-muted"}>{vesselName(p.vessel)}</td>
                     <td colSpan={5} className="text-fg-muted" style={{ whiteSpace: "normal" }}>
                       Not judged. {p.reason} {p.fix ? `To fix: ${p.fix}.` : ""}
                     </td>
@@ -255,6 +272,7 @@ function RankTable({ predictions, level, current, onSelect }: { predictions: Twi
               return (
                 <tr key={p.label} data-clickable="true" aria-selected={p.label === current} onClick={() => onSelect(p.label)}>
                   <td className="text-fg">{p.label}</td>
+                  <td className={p.vessel ? "text-fg" : "text-fg-muted"}>{vesselName(p.vessel)}</td>
                   <td className="num text-fg">{product.central}</td>
                   <td className="num text-fg-muted">{product.band ?? "n/a"}</td>
                   <td className="num text-fg">{biomass.central}</td>
@@ -322,6 +340,7 @@ function FitInspector({ report, current, level }: { report: TwinReport; current:
               return kv(`Final ${CHANNEL_LABEL[c].toLowerCase()}`, `${f.central}${f.band ? ` [${f.band}]` : ""}`);
             })}
             {kv("Final volume", formatValue(current.final_volume_l, { quantity: "setting", unit: "L" }).text)}
+            {kv("Vessel", sans(vesselName(current.vessel).toLowerCase()))}
             {kv("Inside the fitted range", sans(current.extrapolation.length === 0 ? "yes" : "no"))}
           </dl>
         </div>
@@ -362,7 +381,7 @@ function FitInspector({ report, current, level }: { report: TwinReport; current:
   );
 }
 
-function ValidationBlock({ report, onValidate, validating }: { report: TwinReport; onValidate: () => void; validating: number | null }) {
+function ValidationBlock({ report, onValidate, validating, busy }: { report: TwinReport; onValidate: () => void; validating: number | null; busy: boolean }) {
   const v = report.validation;
   return (
     <section aria-labelledby="twin-check-title" className="k-section flex flex-col gap-3">
@@ -385,7 +404,7 @@ function ValidationBlock({ report, onValidate, validating }: { report: TwinRepor
         <ValidationResult v={v} />
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="outline" onClick={onValidate}>
+          <Button variant="outline" onClick={onValidate} disabled={busy}>
             Run the check
           </Button>
           <p className="text-body text-fg-muted">Not run yet. It refits the model once per run and usually takes about a minute.</p>
@@ -406,43 +425,204 @@ function ValidationResult({ v }: { v: TwinValidation }) {
         {formatValue(v.n_points, { quantity: "count" }).text} time points, over {formatValue(v.n_runs, { quantity: "count" }).text} runs) fell
         inside the {bandLabel(v.level)}.
       </p>
-      <div className="overflow-x-auto">
-        <table className="k-table">
-          <thead>
-            <tr>
-              <th scope="col">Held-out run</th>
-              <th scope="col" className="num">Final product in the sheet</th>
-              <th scope="col" className="num">Final product, predicted</th>
-              <th scope="col">Sheet value inside the band</th>
-              <th scope="col" className="num">Time points inside the band</th>
-            </tr>
-          </thead>
-          <tbody>
-            {v.per_run.map((r) => (
-              <tr key={r.run}>
-                <td className="text-fg">{r.run}</td>
-                {r.status === "predicted" ? (
-                  <>
-                    <td className="num font-semibold text-fg">{formatValue(r.final_product_observed, { unit: CHANNEL_UNIT }).text}</td>
-                    <td className="num text-fg">{formatValue(r.final_product_predicted, { unit: CHANNEL_UNIT, basis: "predicted" }).text}</td>
-                    <td className="text-fg">{r.final_product_in_band ? "Yes" : "No"}</td>
-                    <td className="num text-fg">{formatValue(r.band_hit_rate, { quantity: "pct" }).text}</td>
-                  </>
-                ) : (
-                  <td colSpan={4} className="text-fg-muted">
-                    Not judged. {r.reason}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <HeldOutTable heading="Held-out run" rows={v.per_run} />
       <p className="max-w-[68ch] text-caption text-fg-muted">
         With only a few runs this rate is rough, and it says nothing about conditions unlike these runs.
       </p>
       <Disclosure summary="Engine wording">
         <p className="max-w-[68ch] text-body text-fg-muted">{v.note}</p>
+      </Disclosure>
+    </div>
+  );
+}
+
+/** One row per held-out run: the sheet's final product beside the prediction made without that run. */
+function HeldOutTable({ heading, rows }: { heading: string; rows: TwinValidationRun[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="k-table">
+        <thead>
+          <tr>
+            <th scope="col">{heading}</th>
+            <th scope="col" className="num">Final product in the sheet</th>
+            <th scope="col" className="num">Final product, predicted</th>
+            <th scope="col">Sheet value inside the band</th>
+            <th scope="col" className="num">Time points inside the band</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.run}>
+              <td className="text-fg">{r.run}</td>
+              {r.status === "predicted" ? (
+                <>
+                  <td className="num font-semibold text-fg">{formatValue(r.final_product_observed, { unit: CHANNEL_UNIT }).text}</td>
+                  <td className="num text-fg">{formatValue(r.final_product_predicted, { unit: CHANNEL_UNIT, basis: "predicted" }).text}</td>
+                  <td className="text-fg">{r.final_product_in_band ? "Yes" : "No"}</td>
+                  <td className="num text-fg">{formatValue(r.band_hit_rate, { quantity: "pct" }).text}</td>
+                </>
+              ) : (
+                <td colSpan={4} className="text-fg-muted">
+                  Not judged. {r.reason}
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A vessel volume in its natural unit ("3 mL", "2 L", "200 L"): a plate and a tank do not share a scale. */
+const litres = (v: number) => formatVolume(v).text;
+
+/** What the twin holds for one stage, in the page's words. Only the engine's counts decide. */
+function stageStanding(s: TwinStage): { text: string; tone?: "warn" } {
+  if (!s.modelled) return { text: "Not modelled" };
+  if (s.n_runs > 0) return { text: "Fitted" };
+  if (s.proposed.length > 0) return { text: "No fitted run here", tone: "warn" };
+  return { text: "No runs" };
+}
+
+/**
+ * The stages a culture moves through, earliest first, with what was sent for each. The stage list is the
+ * engine's fixed definition; every count and volume in it is from the sheet. The last stage is not a vessel
+ * and is not modelled, and the row says so.
+ */
+function ProgressionBlock({
+  progression,
+  check,
+  onScaleUp,
+  scaling,
+  busy,
+}: {
+  progression: TwinProgression;
+  check: ScaleUpCheck | null;
+  onScaleUp: () => void;
+  scaling: number | null;
+  busy: boolean;
+}) {
+  const possible = progression.scale_up_check;
+  const clinical = progression.stages.find((s) => !s.modelled);
+  return (
+    <section aria-labelledby="twin-stages-title" className="k-section flex flex-col gap-1">
+      <TableHead id="twin-stages-title" title="Vessel progression, earliest stage first" />
+      <div className="overflow-x-auto">
+        <table className="k-table">
+          <thead>
+            <tr>
+              <th scope="col" className="num">Step</th>
+              <th scope="col">Stage</th>
+              <th scope="col" className="num">Runs fitted</th>
+              <th scope="col" className="num">Starting volume in the sheet</th>
+              <th scope="col">Proposed runs</th>
+              <th scope="col">What the twin has</th>
+            </tr>
+          </thead>
+          <tbody>
+            {progression.stages.map((s, i) => {
+              const standing = stageStanding(s);
+              const empty = s.n_runs === 0 && s.proposed.length === 0;
+              return (
+                <tr key={s.key}>
+                  <td className="num text-fg-muted">{formatValue(i + 1, { quantity: "count" }).text}</td>
+                  <td className={empty ? "text-fg-muted" : "text-fg"} style={{ fontWeight: s.n_runs > 0 ? 600 : 400 }}>
+                    {stageName(s.label)}
+                  </td>
+                  <td className="num text-fg">{s.modelled ? formatValue(s.n_runs, { quantity: "count" }).text : "n/a"}</td>
+                  <td className="num text-fg">
+                    {s.v0_l_min == null || s.v0_l_max == null ? "n/a" : s.v0_l_min === s.v0_l_max ? litres(s.v0_l_min) : `${litres(s.v0_l_min)} to ${litres(s.v0_l_max)}`}
+                  </td>
+                  <td className={s.proposed.length > 0 ? "text-fg" : "text-fg-muted"} style={{ whiteSpace: "normal" }}>
+                    {s.modelled ? (s.proposed.length > 0 ? s.proposed.join("; ") : "None") : "n/a"}
+                  </td>
+                  <td className="min-w-56" style={{ whiteSpace: "normal" }}>
+                    <span className="k-status" data-tone={standing.tone}>
+                      {standing.tone === "warn" ? <TriangleAlert className="size-3.5" aria-hidden /> : null}
+                      {standing.text}
+                    </span>
+                    {!s.modelled ? <span className="block text-fg-muted">The twin predicts a culture. It says nothing about a clinical outcome.</span> : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {progression.n_runs_unstated > 0 || progression.proposed_unstated.length > 0 ? (
+        <p className="max-w-[68ch] pt-1 text-caption text-fg">
+          {progression.n_runs_unstated > 0
+            ? `${formatValue(progression.n_runs_unstated, { quantity: "count" }).text} fitted ${progression.n_runs_unstated === 1 ? "run does" : "runs do"} not state a vessel, so ${progression.n_runs_unstated === 1 ? "it is" : "they are"} in no row above. `
+            : ""}
+          {progression.proposed_unstated.length > 0 ? `No vessel stated for: ${progression.proposed_unstated.join("; ")}.` : ""}
+        </p>
+      ) : null}
+      <p className="max-w-[68ch] pt-1 text-caption text-fg-muted">
+        The vessel is what you stated; Kalos does not work it out from the volume. The model uses the same growth and yield numbers in every
+        vessel and has no term for oxygen supply or mixing, so a prediction for a stage with no fitted run is an assumption, not a result.
+      </p>
+      <Disclosure summary="Engine wording">
+        <div className="flex max-w-[68ch] flex-col gap-2 text-caption text-fg-muted">
+          <p>{progression.note}</p>
+          <p>{progression.definition_note}</p>
+          {clinical?.note ? <p>{clinical.note}</p> : null}
+        </div>
+      </Disclosure>
+
+      <div className="mt-3 flex flex-col gap-3 border-t border-edge pt-3">
+        <div>
+          <h4 className="text-label text-fg">Check from one vessel to the next</h4>
+          <p className="mt-0.5 max-w-[68ch] text-caption text-fg-muted">
+            The runs in the latest vessel are set aside and predicted from the runs in earlier vessels only. This is the only evidence here that a
+            fit carries from one vessel to the next.
+          </p>
+        </div>
+        {!possible.possible ? (
+          <RefusalBlock title="This check cannot be run on these runs" reasons={[possible.reason || "The engine gave no reason."]} fix={possible.fix ? [possible.fix] : undefined} />
+        ) : scaling != null ? (
+          <ElapsedProgress
+            title="Refitting without the latest vessel"
+            note="The engine refits the model once in a single request and reports no progress steps, so only the elapsed time is shown."
+            startedAt={scaling}
+          />
+        ) : check ? (
+          <ScaleUpResult check={check} />
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" onClick={onScaleUp} disabled={busy}>
+              Run the check across vessels
+            </Button>
+            <p className="text-body text-fg-muted">
+              Not run yet. It would set aside the {possible.held_out_vessel ? vesselName(possible.held_out_vessel).toLowerCase() : "latest vessel"} runs.
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function ScaleUpResult({ check }: { check: ScaleUpCheck }) {
+  if (check.status !== "measured") {
+    return <RefusalBlock title="The check could not be scored" reasons={[check.reason || "The engine gave no reason."]} fix={check.fix ? [check.fix] : undefined} />;
+  }
+  const held = vesselName(check.held_out_vessel).toLowerCase();
+  const from = check.fitted_vessels.map((k) => vesselName(k).toLowerCase()).join(", ");
+  const count = (n: number) => formatValue(n, { quantity: "count" }).text;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="max-w-[68ch] text-body text-fg">
+        {formatValue(check.band_hit_rate, { quantity: "pct" }).text} of the held-out values (biomass, substrate and product at {count(check.n_points)} time
+        points, over {count(check.n_runs_held_out)} {held} {check.n_runs_held_out === 1 ? "run" : "runs"}) fell inside the {bandLabel(check.level)}. The
+        fit used {count(check.n_runs_fitted)} {check.n_runs_fitted === 1 ? "run" : "runs"} from: {from}.
+      </p>
+      <HeldOutTable heading={`Held-out ${held} run`} rows={check.per_run} />
+      <p className="max-w-[68ch] text-caption text-fg-muted">
+        This covers one step, between these vessels, for these runs. It says nothing about a later vessel, and with few runs the rate is rough.
+      </p>
+      <Disclosure summary="Engine wording">
+        <p className="max-w-[68ch] text-body text-fg-muted">{check.note}</p>
       </Disclosure>
     </div>
   );

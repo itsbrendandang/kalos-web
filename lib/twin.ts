@@ -11,6 +11,7 @@
  */
 import { API, mutationHeaders } from "@/lib/api";
 import { engineMessage } from "@/lib/engine-error";
+import type { _Run as EngineTwinRun } from "@/lib/generated/engine-contracts";
 import type { SheetTable } from "@/lib/sheet-columns";
 
 /** Mirrors kalos/twins/service.py. The engine enforces them; the page checks first so the message is local. */
@@ -27,6 +28,37 @@ export const TWIN_COLUMNS = {
   volume: "volume_L",
 } as const;
 
+/** An optional column: the vessel each run was made in. Read on each run's first row; blank means not stated. */
+export const TWIN_VESSEL_COLUMN = "vessel";
+
+/** The engine's vessel keys (kalos/twins/vessels.py), from its published request schema. */
+export type VesselKey = NonNullable<EngineTwinRun["vessel"]>;
+
+/** The engine's own labels. A key the engine adds or drops fails the type check here. */
+export const VESSEL_LABEL: Record<VesselKey, string> = {
+  well_plate_6: "6-well plate",
+  shake_flask: "shake flask",
+  bench_bioreactor: "bench bioreactor",
+  pilot_bioreactor: "pilot bioreactor",
+  production_bioreactor: "production bioreactor",
+};
+/** Earliest stage first, as the engine orders them (checked against its real response in the tests). */
+export const VESSEL_ORDER: readonly VesselKey[] = ["well_plate_6", "shake_flask", "bench_bioreactor", "pilot_bioreactor", "production_bioreactor"];
+
+const cap = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : text);
+/** A vessel for a table cell or a menu. Null is "Not stated": Kalos never infers a vessel from the volume. */
+export const vesselName = (key: string | null | undefined): string => (key && key in VESSEL_LABEL ? cap(VESSEL_LABEL[key as VesselKey]) : "Not stated");
+/** An engine stage label ("shake flask") as a row heading. */
+export const stageName = cap;
+
+const squash = (text: string) => text.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+/** A sheet cell as a vessel: the engine's key or its label, ignoring case, spaces, hyphens and underscores. */
+export function vesselFromCell(raw: string | undefined): VesselKey | null | "unknown" {
+  const t = squash(raw ?? "");
+  if (t === "") return null;
+  return VESSEL_ORDER.find((k) => squash(k) === t || squash(VESSEL_LABEL[k]) === t) ?? "unknown";
+}
+
 export type RunKind = "measured" | "synthetic_reference";
 
 export type TwinFeed =
@@ -38,6 +70,8 @@ export type TwinFeed =
 /** One past run as read from the sheet (no `kind`: the person states it for the whole sheet). */
 export type SheetRun = {
   label: string;
+  /** As stated in the sheet's vessel column; null when the column is absent or the cell is blank. */
+  vessel: VesselKey | null;
   v0_l: number;
   t_h: number[];
   biomass_g_l: number[];
@@ -54,13 +88,17 @@ export type TwinCandidate = {
   v0_l: number;
   duration_h: number;
   feed: TwinFeed;
+  /** Left out when not stated. */
+  vessel?: VesselKey;
 };
 
 export type TwinRequest = {
   s_feed_g_l: number;
-  runs: (Omit<SheetRun, "feed_l_h"> & { kind: RunKind; feed: TwinFeed })[];
+  runs: (Omit<SheetRun, "feed_l_h" | "vessel"> & { kind: RunKind; feed: TwinFeed; vessel?: VesselKey })[];
   candidates: TwinCandidate[];
   validate: boolean;
+  /** Predict the runs in the latest vessel from the runs in earlier vessels (one more fit). */
+  scale_up_check: boolean;
 };
 
 export class TwinSheetError extends Error {}
@@ -86,6 +124,17 @@ export function runsFromSheet(table: Pick<SheetTable, "header" | "rows">): Sheet
   }
   const at = (name: string) => table.header.indexOf(name);
   const idx = { run: at(C.run), time: at(C.time), biomass: at(C.biomass), substrate: at(C.substrate), product: at(C.product), feed: at(C.feed), volume: at(C.volume) };
+  const vesselAt = at(TWIN_VESSEL_COLUMN);
+  const vesselOf = (row: string[], sheetRow: number): VesselKey | null => {
+    if (vesselAt < 0) return null;
+    const v = vesselFromCell(row[vesselAt]);
+    if (v === "unknown") {
+      throw new TwinSheetError(
+        `Row ${sheetRow}, column ${TWIN_VESSEL_COLUMN}: not a vessel Kalos knows. Use one of: ${VESSEL_ORDER.map((k) => VESSEL_LABEL[k]).join(", ")}; or leave the cell blank.`,
+      );
+    }
+    return v;
+  };
   const runs = new Map<string, SheetRun>();
   table.rows.forEach((row, i) => {
     if (row.every((c) => (c ?? "").trim() === "")) return; // a fully blank line is not a data row
@@ -105,8 +154,13 @@ export function runsFromSheet(table: Pick<SheetTable, "header" | "rows">): Sheet
       if (v0 == null || v0 <= 0) {
         throw new TwinSheetError(`Row ${sheetRow}, column ${C.volume}: the first row of each run needs the starting volume in litres.`);
       }
-      run = { label, v0_l: v0, t_h: [], biomass_g_l: [], substrate_g_l: [], product_g_l: [], feed_l_h: [] };
+      run = { label, vessel: vesselOf(row, sheetRow), v0_l: v0, t_h: [], biomass_g_l: [], substrate_g_l: [], product_g_l: [], feed_l_h: [] };
       runs.set(label, run);
+    } else {
+      const later = vesselOf(row, sheetRow);
+      if (later != null && later !== run.vessel) {
+        throw new TwinSheetError(`Row ${sheetRow}, column ${TWIN_VESSEL_COLUMN}: a run is made in one vessel, and this row differs from the run's first row.`);
+      }
     }
     const t = need("time", C.time);
     if (run.t_h.length > 0 && t <= run.t_h[run.t_h.length - 1]) {
@@ -146,6 +200,8 @@ export type CandidateDraft = {
   p0: string;
   v0: string;
   duration: string;
+  /** "" is not stated. */
+  vessel: VesselKey | "";
   profile: "none" | "constant" | "exponential";
   rate: string;
   start: string;
@@ -181,6 +237,7 @@ export function candidateFromDraft(d: CandidateDraft, position: number): TwinCan
     v0_l: draftNumber(d.v0, "the starting volume", label, { above: 0 }),
     duration_h: draftNumber(d.duration, "the run length", label, { above: 0 }),
     feed,
+    ...(d.vessel ? { vessel: d.vessel } : {}),
   };
 }
 
@@ -210,9 +267,11 @@ export function buildTwinRequest(input: {
       substrate_g_l: r.substrate_g_l,
       product_g_l: r.product_g_l,
       feed: { profile: "sampled", t_h: r.t_h, rates_l_h: r.feed_l_h },
+      ...(r.vessel ? { vessel: r.vessel } : {}),
     })),
     candidates: input.candidates.map((c, i) => candidateFromDraft(c, i + 1)),
     validate: input.validate,
+    scale_up_check: false,
   };
 }
 
@@ -239,6 +298,8 @@ export type TwinPrediction = {
   upper: (number | null)[][] | null;
   final: Partial<Record<Channel, TwinFinal>>;
   final_volume_l: number | null;
+  /** The vessel stated for this proposed run; absent from an engine without vessels. */
+  vessel?: VesselKey | null;
   extrapolation: string[];
   method: string;
   caveat: string;
@@ -286,16 +347,61 @@ export type TwinValidation = {
   note: string;
 };
 
+/** One stage of the plate-to-clinic progression. Counts and volumes are the engine's, from the runs sent. */
+export type TwinStage = {
+  key: string;
+  label: string;
+  kind: "vessel" | "clinical";
+  modelled: boolean;
+  n_runs: number;
+  runs: string[];
+  v0_l_min: number | null;
+  v0_l_max: number | null;
+  proposed: string[];
+  note: string;
+};
+
+export type TwinProgression = {
+  stages: TwinStage[];
+  n_runs_unstated: number;
+  proposed_unstated: string[];
+  fitted_vessels: string[];
+  scale_up_check: { possible: boolean; reason: string; fix: string; held_out_vessel: string | null };
+  note: string;
+  definition_note: string;
+};
+
+/** The runs in the latest vessel, predicted from a fit to the runs in earlier vessels. */
+export type ScaleUpCheck = {
+  status: "measured" | "not_judged";
+  reason: string;
+  fix: string;
+  held_out_vessel: string | null;
+  fitted_vessels: string[];
+  n_runs_fitted: number;
+  n_runs_held_out: number;
+  n_points: number;
+  level: number;
+  band_hit_rate: number | null;
+  per_run: TwinValidationRun[];
+  data_kinds: string[];
+  note: string;
+};
+
 export type TwinReport = {
   twin: TwinStatus;
   model: { name: string; note: string; s_feed_g_l: number; level: number; seed: number; n_samples: number; observation_names: Channel[] };
-  runs: { label: string; kind: string; n_points: number; duration_h: number; v0_l: number; peak_feed_l_h: number }[];
+  runs: { label: string; kind: string; n_points: number; duration_h: number; v0_l: number; peak_feed_l_h: number; vessel?: VesselKey | null }[];
+  /** Absent from an engine that predates vessels; the page then shows no progression. */
+  progression?: TwinProgression;
   data_kinds: string[];
   fitted: { label: string; t: number[] | null; fit: (number | null)[][] | null }[];
   predictions: TwinPrediction[];
   ranked_by: Channel;
   validation: TwinValidation | null;
   validation_requested: boolean;
+  scale_up_check?: ScaleUpCheck | null;
+  scale_up_check_requested?: boolean;
 };
 
 export type TwinResult =

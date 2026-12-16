@@ -18,20 +18,26 @@ import { EXAMPLE_SHEET_CSV, EXAMPLE_SHEET_NAME, EXAMPLE_S_FEED } from "@/lib/twi
 import {
   TWIN_COLUMNS,
   TWIN_LIMITS,
+  TWIN_VESSEL_COLUMN,
   TwinFormError,
   TwinSheetError,
   buildTwinRequest,
   runBioprocessTwin,
   runsFromSheet,
+  VESSEL_ORDER,
+  vesselName,
   type CandidateDraft,
   type RunKind,
   type SheetRun,
   type TwinRequest,
   type TwinResult,
+  type VesselKey,
 } from "@/lib/twin";
 
 const KIND_LABEL: Record<RunKind, string> = { measured: "Measured in the lab", synthetic_reference: "Simulated, not lab data" };
 const PROFILE_LABEL: Record<CandidateDraft["profile"], string> = { none: "No feed (batch)", constant: "Constant rate", exponential: "Exponential" };
+/** The menu value for "no vessel stated" (a Select item cannot have an empty value). */
+const NOT_STATED = "not_stated";
 
 let draftSeq = 0;
 /** A new proposed run. Its starting values are copied from a past run's first row, and say so. */
@@ -46,6 +52,7 @@ function newDraft(from: SheetRun | undefined, n: number): CandidateDraft {
     p0: s(from?.product_g_l[0]),
     v0: s(from?.v0_l),
     duration: s(from ? from.t_h[from.t_h.length - 1] - from.t_h[0] : undefined),
+    vessel: from?.vessel ?? "",
     profile: "constant",
     rate: "",
     start: "",
@@ -53,10 +60,30 @@ function newDraft(from: SheetRun | undefined, n: number): CandidateDraft {
   };
 }
 
-/** The proposed runs offered with the synthetic example: one inside the fitted feed range, one above it, one far outside. */
+/**
+ * The proposed runs offered with the synthetic example: one inside the fitted feed range, one above it, one far
+ * outside, and run B again in a vessel no fitted run was made in (100 times the volume and the feed rate).
+ */
 function exampleDrafts(from: SheetRun | undefined): CandidateDraft[] {
-  const base = (label: string, rate: string): CandidateDraft => ({ ...newDraft(from, 1), label, x0: "0.3", s0: "18", p0: "0", v0: "2", duration: "30", rate, start: "9" });
-  return [base("A: 0.018 L/h from 9 h", "0.018"), base("B: 0.028 L/h from 9 h", "0.028"), base("C: 0.060 L/h from 9 h", "0.06")];
+  const base = (label: string, rate: string, more: Partial<CandidateDraft> = {}): CandidateDraft => ({
+    ...newDraft(from, 1),
+    label,
+    x0: "0.3",
+    s0: "18",
+    p0: "0",
+    v0: "2",
+    duration: "30",
+    rate,
+    start: "9",
+    vessel: "bench_bioreactor",
+    ...more,
+  });
+  return [
+    base("A: 0.018 L/h from 9 h", "0.018"),
+    base("B: 0.028 L/h from 9 h", "0.028"),
+    base("C: 0.060 L/h from 9 h", "0.06"),
+    base("D: B at 200 L, 2.8 L/h from 9 h", "2.8", { v0: "200", vessel: "pilot_bioreactor" }),
+  ];
 }
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -83,6 +110,7 @@ export function TwinTool() {
   const [drafts, setDrafts] = useState<CandidateDraft[]>([]);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [validating, setValidating] = useState<number | null>(null);
+  const [scaling, setScaling] = useState<number | null>(null);
   const [result, setResult] = useState<TwinResult | null>(null);
   const [sent, setSent] = useState<TwinRequest | null>(null);
 
@@ -162,17 +190,37 @@ export function TwinTool() {
     }
   }
 
-  /** The leave-one-run-out check: the same request with `validate`, so the report it returns replaces this one. */
-  async function validate() {
-    if (!sent || validating != null) return;
-    setValidating(Date.now());
+  /**
+   * A check is the same request with one flag set. The fit is seeded, so the report that comes back is the same
+   * report plus that check; a check already run on this request is carried over, never recomputed here.
+   */
+  async function runCheck(flag: "validate" | "scale_up_check", setBusy: (at: number | null) => void) {
+    if (!sent || validating != null || scaling != null) return;
+    const before = result?.kind === "report" ? result.report : null;
+    setBusy(Date.now());
     try {
-      const outcome = await runBioprocessTwin({ ...sent, validate: true });
-      setResult(outcome);
+      const outcome = await runBioprocessTwin({ ...sent, [flag]: true });
+      if (outcome.kind === "report" && before) {
+        const r = outcome.report;
+        setResult({
+          kind: "report",
+          report: {
+            ...r,
+            validation: r.validation ?? before.validation,
+            validation_requested: r.validation_requested || before.validation_requested,
+            scale_up_check: r.scale_up_check ?? before.scale_up_check ?? null,
+            scale_up_check_requested: Boolean(r.scale_up_check_requested || before.scale_up_check_requested),
+          },
+        });
+      } else {
+        setResult(outcome);
+      }
     } finally {
-      setValidating(null);
+      setBusy(null);
     }
   }
+  const validate = () => runCheck("validate", setValidating);
+  const scaleUp = () => runCheck("scale_up_check", setScaling);
 
   const patch = (id: string, change: Partial<CandidateDraft>) => setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...change } : d)));
   const editInputs = () => setResult(null);
@@ -189,7 +237,7 @@ export function TwinTool() {
 
   if (result) {
     if (result.kind === "report") {
-      return <TwinReportView report={result.report} runs={runs} example={example} onEdit={editInputs} onReset={reset} onValidate={validate} validating={validating} />;
+      return <TwinReportView report={result.report} runs={runs} example={example} onEdit={editInputs} onReset={reset} onValidate={validate} validating={validating} onScaleUp={scaleUp} scaling={scaling} />;
     }
     if (result.kind === "invalid") {
       return (
@@ -246,6 +294,11 @@ export function TwinTool() {
               next row. <span className="font-mono text-code text-fg">{TWIN_COLUMNS.volume}</span> is read on the first row of each run only,
               as the starting volume. Up to {TWIN_LIMITS.maxRuns} runs, {TWIN_LIMITS.minPoints} to {TWIN_LIMITS.maxPoints} time points each.
             </p>
+            <p>
+              An optional <span className="font-mono text-code text-fg">{TWIN_VESSEL_COLUMN}</span> column says what each run was made in:{" "}
+              {VESSEL_ORDER.map((k) => vesselName(k).toLowerCase()).join(", ")}. It is read on the first row of each run. Kalos never works
+              the vessel out from the volume; a blank cell stays &quot;Not stated&quot;.
+            </p>
             <p>A blank or non-numeric cell is reported with its row and column. Kalos never fills one in.</p>
           </div>
         </Disclosure>
@@ -279,8 +332,9 @@ export function TwinTool() {
             <div>
               <h3 className="text-heading text-fg">Proposed runs</h3>
               <p className="mt-0.5 max-w-[68ch] text-body text-fg-muted">
-                The runs you are thinking of making next. New rows start from the first past run&apos;s starting values; change them to what you
-                plan.
+                The runs you are thinking of making next. New rows start from the first past run&apos;s starting values and vessel; change
+                them to what you plan. The vessel does not change the prediction: the model has no vessel term, so a vessel with no past run is
+                reported as outside what was fitted.
               </p>
             </div>
             {drafts.map((d, i) => (
@@ -320,6 +374,7 @@ function RunsSummary({ runs }: { runs: SheetRun[] }) {
         <thead>
           <tr>
             <th scope="col">Run</th>
+            <th scope="col">Vessel</th>
             <th scope="col" className="num">Time points</th>
             <th scope="col" className="num">Last time (h)</th>
             <th scope="col" className="num">Starting volume (L)</th>
@@ -330,6 +385,7 @@ function RunsSummary({ runs }: { runs: SheetRun[] }) {
           {runs.map((r) => (
             <tr key={r.label}>
               <td className="text-fg">{r.label}</td>
+              <td className={r.vessel ? "text-fg" : "text-fg-muted"}>{vesselName(r.vessel)}</td>
               <td className="num text-fg">{formatValue(r.t_h.length, { quantity: "count" }).text}</td>
               <td className="num text-fg">{formatValue(r.t_h[r.t_h.length - 1], { quantity: "setting" }).value}</td>
               <td className="num text-fg">{formatValue(r.v0_l, { quantity: "setting" }).value}</td>
@@ -345,7 +401,7 @@ function RunsSummary({ runs }: { runs: SheetRun[] }) {
 function DraftRow({ draft, n, onChange, onRemove }: { draft: CandidateDraft; n: number; onChange: (c: Partial<CandidateDraft>) => void; onRemove: () => void }) {
   const name = draft.label.trim() || `Proposed run ${n}`;
   return (
-    <fieldset className="flex flex-col gap-3 rounded-xl border border-border p-tight">
+    <fieldset className="flex flex-col gap-3 border-t border-edge pt-3">
       <legend className="sr-only">{name}</legend>
       <div className="flex items-end gap-3">
         <div className="min-w-0 flex-1">
@@ -374,7 +430,22 @@ function DraftRow({ draft, n, onChange, onRemove }: { draft: CandidateDraft; n: 
           <NumberInput value={draft.duration} onChange={(v) => onChange({ duration: v })} />
         </Field>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Field label="Vessel">
+          <Select value={draft.vessel === "" ? NOT_STATED : draft.vessel} onValueChange={(v) => onChange({ vessel: VESSEL_ORDER.includes(v as VesselKey) ? (v as VesselKey) : "" })}>
+            <SelectTrigger className="w-full" aria-label={`Vessel for ${name}`}>
+              <SelectValue>{(v: unknown) => vesselName(v === NOT_STATED ? null : (v as string))}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NOT_STATED}>Not stated</SelectItem>
+              {VESSEL_ORDER.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {vesselName(k)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
         <Field label="Feed">
           <Select value={draft.profile} onValueChange={(v) => onChange({ profile: v === "none" || v === "exponential" ? v : "constant" })}>
             <SelectTrigger className="w-full" aria-label={`Feed for ${name}`}>

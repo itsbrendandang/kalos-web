@@ -1,0 +1,205 @@
+{
+ "_source": "kalos-engine bioprocess_twin_report on tests/twins/test_twins_vessels.py _body(scale_up_check=True): three synthetic shake flask runs and two synthetic bench bioreactor runs. Simulated, not lab data.",
+ "runs": [
+  {
+   "label": "run-0",
+   "kind": "synthetic_reference",
+   "n_points": 13,
+   "duration_h": 24.0,
+   "v0_l": 0.1,
+   "vessel": "shake_flask",
+   "peak_feed_l_h": 0.0005
+  },
+  {
+   "label": "run-1",
+   "kind": "synthetic_reference",
+   "n_points": 13,
+   "duration_h": 24.0,
+   "v0_l": 0.1,
+   "vessel": "shake_flask",
+   "peak_feed_l_h": 0.001
+  },
+  {
+   "label": "run-2",
+   "kind": "synthetic_reference",
+   "n_points": 13,
+   "duration_h": 24.0,
+   "v0_l": 0.1,
+   "vessel": "shake_flask",
+   "peak_feed_l_h": 0.0015
+  },
+  {
+   "label": "run-3",
+   "kind": "synthetic_reference",
+   "n_points": 13,
+   "duration_h": 24.0,
+   "v0_l": 2.0,
+   "vessel": "bench_bioreactor",
+   "peak_feed_l_h": 0.015
+  },
+  {
+   "label": "run-4",
+   "kind": "synthetic_reference",
+   "n_points": 13,
+   "duration_h": 24.0,
+   "v0_l": 2.0,
+   "vessel": "bench_bioreactor",
+   "peak_feed_l_h": 0.025
+  }
+ ],
+ "progression": {
+  "stages": [
+   {
+    "key": "well_plate_6",
+    "label": "6-well plate",
+    "kind": "vessel",
+    "modelled": true,
+    "n_runs": 0,
+    "runs": [],
+    "v0_l_min": null,
+    "v0_l_max": null,
+    "proposed": [],
+    "note": ""
+   },
+   {
+    "key": "shake_flask",
+    "label": "shake flask",
+    "kind": "vessel",
+    "modelled": true,
+    "n_runs": 3,
+    "runs": [
+     "run-0",
+     "run-1",
+     "run-2"
+    ],
+    "v0_l_min": 0.1,
+    "v0_l_max": 0.1,
+    "proposed": [],
+    "note": ""
+   },
+   {
+    "key": "bench_bioreactor",
+    "label": "bench bioreactor",
+    "kind": "vessel",
+    "modelled": true,
+    "n_runs": 2,
+    "runs": [
+     "run-3",
+     "run-4"
+    ],
+    "v0_l_min": 2.0,
+    "v0_l_max": 2.0,
+    "proposed": [
+     "bench"
+    ],
+    "note": ""
+   },
+   {
+    "key": "pilot_bioreactor",
+    "label": "pilot bioreactor",
+    "kind": "vessel",
+    "modelled": true,
+    "n_runs": 0,
+    "runs": [],
+    "v0_l_min": null,
+    "v0_l_max": null,
+    "proposed": [
+     "pilot"
+    ],
+    "note": ""
+   },
+   {
+    "key": "production_bioreactor",
+    "label": "production bioreactor",
+    "kind": "vessel",
+    "modelled": true,
+    "n_runs": 0,
+    "runs": [],
+    "v0_l_min": null,
+    "v0_l_max": null,
+    "proposed": [],
+    "note": ""
+   },
+   {
+    "key": "phase_1_clinical",
+    "label": "Phase 1 clinical trial",
+    "kind": "clinical",
+    "modelled": false,
+    "n_runs": 0,
+    "runs": [],
+    "v0_l_min": null,
+    "v0_l_max": null,
+    "proposed": [],
+    "note": "Not modelled. The twin predicts biomass, substrate and product in a culture. It says nothing about product quality, safety, dose or any clinical outcome, and it is not a GMP batch record."
+   }
+  ],
+  "n_runs_unstated": 0,
+  "proposed_unstated": [
+   "unstated"
+  ],
+  "fitted_vessels": [
+   "shake_flask",
+   "bench_bioreactor"
+  ],
+  "scale_up_check": {
+   "possible": true,
+   "reason": "",
+   "fix": "",
+   "held_out_vessel": "bench_bioreactor"
+  },
+  "note": "One set of kinetic parameters is fitted across every vessel. The model has no oxygen transfer, mixing, shear or pH term, and those are what change between a plate, a flask and a stirred tank. A prediction for a vessel with no fitted run rests on that assumption alone.",
+  "definition_note": "The stage list and its order are a fixed definition, not data. Run counts and volumes are counted from the runs sent."
+ },
+ "scale_up_check": {
+  "status": "measured",
+  "reason": "",
+  "fix": "",
+  "held_out_vessel": "bench_bioreactor",
+  "fitted_vessels": [
+   "shake_flask"
+  ],
+  "n_runs_fitted": 3,
+  "n_runs_held_out": 2,
+  "n_points": 26,
+  "level": 0.9,
+  "band_hit_rate": 0.5769230769230769,
+  "band_hit_rate_by_channel": {
+   "X": 0.4230769230769231,
+   "S": 0.8076923076923077,
+   "P": 0.5
+  },
+  "per_run": [
+   {
+    "run": "run-3",
+    "status": "predicted",
+    "band_hit_rate": 0.5897435897435898,
+    "final_product_predicted": 8.92626690925957,
+    "final_product_observed": 9.467534201187325,
+    "final_product_in_band": false,
+    "extrapolation": [
+     "vessel bench bioreactor is not among the fitted runs' vessels (shake flask)",
+     "initial V = 2 is outside the fitted runs' range [0.1, 0.1]",
+     "peak feed rate 0.015 L/h exceeds the fitted runs' peak (0.0015 L/h)"
+    ]
+   },
+   {
+    "run": "run-4",
+    "status": "predicted",
+    "band_hit_rate": 0.5641025641025641,
+    "final_product_predicted": 11.232067740835879,
+    "final_product_observed": 11.373667860894264,
+    "final_product_in_band": true,
+    "extrapolation": [
+     "vessel bench bioreactor is not among the fitted runs' vessels (shake flask)",
+     "initial P = 0 is outside the fitted runs' range [0.006033, 0.009555]",
+     "initial V = 2 is outside the fitted runs' range [0.1, 0.1]",
+     "peak feed rate 0.025 L/h exceeds the fitted runs' peak (0.0015 L/h)"
+    ]
+   }
+  ],
+  "data_kinds": [
+   "synthetic_reference"
+  ],
+  "note": "The runs in the latest vessel were predicted from a fit to the runs in earlier vessels only. The hit rate is the measured fraction of those held-out observations inside the nominal band. It is evidence about this one step between vessels, for these runs; it says nothing about a later vessel."
+ }
+}

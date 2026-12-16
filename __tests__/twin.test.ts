@@ -3,6 +3,10 @@ import { parseDelimited } from "@/lib/sheet-columns";
 import {
   TWIN_LIMITS,
   TwinFormError,
+  VESSEL_LABEL,
+  VESSEL_ORDER,
+  vesselFromCell,
+  vesselName,
   TwinSheetError,
   buildTwinRequest,
   candidateFromDraft,
@@ -22,7 +26,7 @@ const table = () => {
   return { header: all[0], rows: all.slice(1).map((r) => [...r]) };
 };
 const draft = (over: Partial<CandidateDraft> = {}): CandidateDraft => ({
-  id: "d1", label: "Next", x0: "0.3", s0: "18", p0: "0", v0: "2", duration: "30", profile: "constant", rate: "0.018", start: "9", growth: "", ...over,
+  id: "d1", label: "Next", x0: "0.3", s0: "18", p0: "0", v0: "2", duration: "30", vessel: "", profile: "constant", rate: "0.018", start: "9", growth: "", ...over,
 });
 
 describe("runsFromSheet", () => {
@@ -31,6 +35,7 @@ describe("runsFromSheet", () => {
     expect(runs.map((r) => r.label)).toEqual(["past run 1", "past run 2", "past run 3", "past run 4", "past run 5"]);
     expect(runs[0].t_h).toHaveLength(16);
     expect(runs[0].v0_l).toBe(2);
+    expect(runs.map((r) => r.vessel)).toEqual(Array(5).fill("bench_bioreactor"));
     expect(runs[0].biomass_g_l[0]).toBe(0.1916);
     expect(runs[0].feed_l_h.slice(0, 7)).toEqual([0, 0, 0, 0, 0, 0.01, 0.01]);
   });
@@ -62,6 +67,55 @@ describe("runsFromSheet", () => {
     const t = table();
     expect(() => runsFromSheet({ header: t.header, rows: t.rows.slice(0, 2) })).toThrow(new RegExp(`between ${TWIN_LIMITS.minPoints} and ${TWIN_LIMITS.maxPoints}`));
     expect(() => runsFromSheet({ header: t.header, rows: [] })).toThrow(TwinSheetError);
+  });
+});
+
+describe("vessels", () => {
+  it("lists the engine's vessels in the engine's order, with the engine's labels", () => {
+    const stages = reportJson.progression.stages.filter((s) => s.kind === "vessel");
+    expect(stages.map((s) => s.key)).toEqual([...VESSEL_ORDER]);
+    expect(stages.map((s) => s.label)).toEqual(VESSEL_ORDER.map((k) => VESSEL_LABEL[k]));
+  });
+
+  it("reads a vessel by key or label and never guesses one", () => {
+    expect(vesselFromCell("6-Well Plate")).toBe("well_plate_6");
+    expect(vesselFromCell("shake_flask")).toBe("shake_flask");
+    expect(vesselFromCell(" Pilot  bioreactor ")).toBe("pilot_bioreactor");
+    expect(vesselFromCell("")).toBeNull();
+    expect(vesselFromCell("2 L tank")).toBe("unknown");
+    expect(vesselName(null)).toBe("Not stated");
+    expect(vesselName("bench_bioreactor")).toBe("Bench bioreactor");
+  });
+
+  it("leaves the vessel unstated when the sheet has no vessel column or the cell is blank", () => {
+    const t = table();
+    const at = t.header.indexOf("vessel");
+    const without = { header: t.header.filter((_, i) => i !== at), rows: t.rows.map((r) => r.filter((_, i) => i !== at)) };
+    expect(runsFromSheet(without).every((r) => r.vessel === null)).toBe(true);
+    const blank = table();
+    blank.rows.forEach((r) => (r[at] = ""));
+    const runs = runsFromSheet(blank);
+    expect(runs.every((r) => r.vessel === null)).toBe(true);
+    const req = buildTwinRequest({ runs, kind: "measured", sFeedRaw: "400", candidates: [draft()], validate: false });
+    expect(req.runs.some((r) => "vessel" in r)).toBe(false);
+    expect("vessel" in req.candidates[0]).toBe(false);
+  });
+
+  it("names the row of a vessel it does not know, or of a run that changes vessel", () => {
+    const t = table();
+    const at = t.header.indexOf("vessel");
+    t.rows[0][at] = "bathtub";
+    expect(() => runsFromSheet(t)).toThrow(/Row 2, column vessel: not a vessel Kalos knows/);
+    const u = table();
+    u.rows[2][at] = "shake flask";
+    expect(() => runsFromSheet(u)).toThrow(/Row 4, column vessel: a run is made in one vessel/);
+  });
+
+  it("sends the stated vessel on runs and proposed runs", () => {
+    const req = buildTwinRequest({ runs: runsFromSheet(table()), kind: "synthetic_reference", sFeedRaw: "400", candidates: [draft({ vessel: "pilot_bioreactor" })], validate: false });
+    expect(req.runs.every((r) => r.vessel === "bench_bioreactor")).toBe(true);
+    expect(req.candidates[0].vessel).toBe("pilot_bioreactor");
+    expect(req.scale_up_check).toBe(false);
   });
 });
 

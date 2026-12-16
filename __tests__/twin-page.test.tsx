@@ -117,6 +117,7 @@ describe("Digital twin page", () => {
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual([
       "6-well plate",
+      "Microbioreactor",
       "Shake flask",
       "Bench bioreactor",
       "Pilot bioreactor",
@@ -124,14 +125,14 @@ describe("Digital twin page", () => {
       "Phase 1 clinical trial",
     ]);
     const cells = (i: number) => within(rows[i]).getAllByRole("cell").map((c) => (c.textContent ?? "").replace(/[\u00a0\u202f]/g, " "));
-    expect(cells(2).slice(2, 4)).toEqual(["5", "2 L"]);
-    expect(cells(2)[5]).toBe("Fitted");
-    expect(cells(3)[2]).toBe("0");
-    expect(cells(3)[4]).toBe("D: B at 200 L, 2.8 L/h from 9 h");
-    expect(cells(3)[5]).toBe("No fitted run here");
+    expect(cells(3).slice(2, 4)).toEqual(["5", "2 L"]);
+    expect(cells(3)[5]).toBe("Fitted");
+    expect(cells(4)[2]).toBe("0");
+    expect(cells(4)[4]).toBe("D: B at 200 L, 2.8 L/h from 9 h");
+    expect(cells(4)[5]).toBe("No fitted run here");
     expect(cells(0)[5]).toBe("No runs");
-    expect(cells(5)[2]).toBe("n/a");
-    expect(cells(5)[5]).toMatch(/^Not modelled.*says nothing about a clinical outcome/);
+    expect(cells(6)[2]).toBe("n/a");
+    expect(cells(6)[5]).toMatch(/^Not modelled.*says nothing about a clinical outcome/);
     // One vessel only: the engine's reason and fix, and no button to run a check that cannot be scored.
     expect(screen.getByText(/every run is in one vessel type \(bench bioreactor\)/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Run the check across vessels" })).toBeNull();

@@ -62,6 +62,18 @@
     "note": ""
    },
    {
+    "key": "microbioreactor",
+    "label": "microbioreactor",
+    "kind": "vessel",
+    "modelled": true,
+    "n_runs": 0,
+    "runs": [],
+    "v0_l_min": null,
+    "v0_l_max": null,
+    "proposed": [],
+    "note": ""
+   },
+   {
     "key": "shake_flask",
     "label": "shake flask",
     "kind": "vessel",

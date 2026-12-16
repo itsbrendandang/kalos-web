@@ -746,7 +746,7 @@ export interface _Candidate {
   p0_g_l: number;
   s0_g_l: number;
   v0_l: number;
-  vessel?: "well_plate_6" | "shake_flask" | "bench_bioreactor" | "pilot_bioreactor" | "production_bioreactor" | null;
+  vessel?: "well_plate_6" | "microbioreactor" | "shake_flask" | "bench_bioreactor" | "pilot_bioreactor" | "production_bioreactor" | null;
   x0_g_l: number;
 }
 
@@ -863,7 +863,7 @@ export interface _Run {
   substrate_g_l: number[];
   t_h: number[];
   v0_l: number;
-  vessel?: "well_plate_6" | "shake_flask" | "bench_bioreactor" | "pilot_bioreactor" | "production_bioreactor" | null;
+  vessel?: "well_plate_6" | "microbioreactor" | "shake_flask" | "bench_bioreactor" | "pilot_bioreactor" | "production_bioreactor" | null;
 }
 
 export interface _RunResultBody {

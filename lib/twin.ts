@@ -37,13 +37,14 @@ export type VesselKey = NonNullable<EngineTwinRun["vessel"]>;
 /** The engine's own labels. A key the engine adds or drops fails the type check here. */
 export const VESSEL_LABEL: Record<VesselKey, string> = {
   well_plate_6: "6-well plate",
+  microbioreactor: "microbioreactor",
   shake_flask: "shake flask",
   bench_bioreactor: "bench bioreactor",
   pilot_bioreactor: "pilot bioreactor",
   production_bioreactor: "production bioreactor",
 };
 /** Earliest stage first, as the engine orders them (checked against its real response in the tests). */
-export const VESSEL_ORDER: readonly VesselKey[] = ["well_plate_6", "shake_flask", "bench_bioreactor", "pilot_bioreactor", "production_bioreactor"];
+export const VESSEL_ORDER: readonly VesselKey[] = ["well_plate_6", "microbioreactor", "shake_flask", "bench_bioreactor", "pilot_bioreactor", "production_bioreactor"];
 
 const cap = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : text);
 /** A vessel for a table cell or a menu. Null is "Not stated": Kalos never infers a vessel from the volume. */
@@ -298,6 +299,8 @@ export type TwinPrediction = {
   upper: (number | null)[][] | null;
   final: Partial<Record<Channel, TwinFinal>>;
   final_volume_l: number | null;
+  /** Volume of the central trajectory at each time point (starting volume plus the feed). */
+  volume_l?: (number | null)[] | null;
   /** The vessel stated for this proposed run; absent from an engine without vessels. */
   vessel?: VesselKey | null;
   extrapolation: string[];
